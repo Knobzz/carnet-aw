@@ -91,7 +91,6 @@
         { nom: 'Fusionner — garder les deux', classe: 'bt-primaire', action: function () {
             var b = A.store.fusionner(brut);
             if (!b.ecrit) { A.ui.toast('La fusion a échoué à l’écriture.'); return; }
-            A.app.appliquerTheme();
             apres && apres();
             /* LES FICHES SE DISENT AUSSI, et seulement quand il y en a :
                une fusion muette serait pire qu'un remplacement, mais une
@@ -124,7 +123,6 @@
               { nom: 'Oui, remplacer par ' + resume, classe: 'bt-danger arme', action: function () {
                   if (A.store.remplacer(brut)) {
                     A.ui.toast('Sauvegarde importée. Le carnet précédent est effacé.');
-                    A.app.appliquerTheme();
                     apres && apres();
                   } else {
                     A.ui.toast('L’import a échoué à l’écriture. Rien n’a été remplacé en mémoire.');
@@ -909,12 +907,10 @@
       A.ui.confirmer2(btRest, 'Remplacer mon carnet ?', function () {
         if (A.store.restaurerFilet && A.store.restaurerFilet()) {
           A.ui.toast('Carnet restaur\u00e9 depuis le double.');
-          /* LE MEME GESTE QUE L'IMPORT, pas un invente : le theme se
-             reapplique (il vit dans les reglages restaures), puis l'ecran
+          /* LE MEME GESTE QUE L'IMPORT, pas un invente : l'ecran
              se redessine. J'avais ecrit `A.rendreTout()`, QUI N'EXISTE
              PAS — le bouton aurait restaure sans rien rafraichir, et le
              defaut ne se serait vu qu'a l'usage. */
-          A.app.appliquerTheme();
           rendre(hote);
         } else {
           A.ui.toast('La restauration a \u00e9chou\u00e9 : le double est illisible.');
@@ -967,24 +963,6 @@
           + 'manque de place. L’installer depuis l’écran d’accueil l’accorde '
           + 'presque toujours.' }));
 
-
-    /* --- thème --- */
-    hote.appendChild(h('div', { class: 'sous-titre', text: 'Thème' }));
-    var puces = h('div', { class: 'enrobe' });
-    [['auto', 'Système'], ['clair', 'Clair'], ['sombre', 'Sombre']].forEach(function (t) {
-      var b = h('button', { type: 'button', class: 'puce', text: t[1],
-                            'aria-pressed': e.reglages.theme === t[0] ? 'true' : 'false' });
-      b.addEventListener('click', function () {
-        e.reglages.theme = t[0];
-        A.store.sauver(true);
-        A.app.appliquerTheme();
-        Array.prototype.forEach.call(puces.children, function (n, i) {
-          n.setAttribute('aria-pressed', ['auto', 'clair', 'sombre'][i] === t[0] ? 'true' : 'false');
-        });
-      });
-      puces.appendChild(b);
-    });
-    hote.appendChild(puces);
 
     /* --- en salle --- */
     hote.appendChild(h('div', { class: 'sous-titre', text: 'En salle' }));
@@ -1762,7 +1740,6 @@
       'Appuyer encore pour tout effacer',
       function () {
         A.store.vider();
-        A.app.appliquerTheme();
         A.ui.toast('Carnet remis à zéro. Le double et le fichier auto restent.');
         A.app.aller('programmes');
       }));

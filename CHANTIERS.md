@@ -945,7 +945,22 @@ Petites, nommées, et qui ne demandent qu'une décision.
 **Ce que MB a choisi, le 27/12**, sur simulation
 (`revue/simulation-refonte-a.html`) : la disposition **A3 « Au pouce »**,
 les couleurs **« Net »**, la barre à **6 onglets**. La vue **deux bras** (A4)
-s'y ajoute ensuite.
+s'y ajoute ensuite. Version combinée : `revue/simulation-refonte-a5.html`.
+
+**Le 27/12 aussi** : « Je ne vois plus les muscles du corps humain ? » et « on
+a qu'un mode, le sombre ». Donc le corps et les planches **ouvrent** l'onglet
+Suivi, jamais derrière une ligne à déplier ; et le réglage du thème disparaît,
+la palette claire avec lui. L'échelle des régions s'inverse en sombre : la plus
+travaillée est la plus vive, le rouge foncé actuel se perd sur le noir.
+
+**Où en est la refonte** — quatre versions, chacune montrée avant d'être poussée :
+
+1. **LIVRÉE le 27/12 (1.95.0)** : habillage « Net » sombre, séance au pouce, corps
+   en tête de Suivi. Épreuve : `revue/epreuve-seance-pouce.html`. **Reste à voir
+   sur un vrai téléphone** : ce que fait l'écran quand le clavier s'ouvre.
+2. À faire : vue deux bras, records (dont les tenues), calcul des disques.
+3. À faire : sparring tour par tour, adversaires, « où ça lâche ».
+4. À faire : douleurs sans séance, test de force, compétition.
 
 **Ses deux contraintes, mot pour mot** : « je ne veux pas perdre mon suivi » et
 « je ne veux pas perdre en fonctionnalité ». Donc : même adresse, même clé de

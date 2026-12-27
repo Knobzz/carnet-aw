@@ -15,6 +15,26 @@ qui disparaît, pas la donnée.
 
 ---
 
+## 1.95.0
+
+**Le carnet change de visage.** Même suivi, mêmes données : chaque séance, série,
+douleur et pesée se relit à l'identique.
+
+- **La séance se fait au pouce.** La liste en haut, la série en cours en grand en
+  bas. « Valider » enregistre, lance le repos et passe à la suivante. **−** et
+  **+** corrigent sans clavier ; toucher le chiffre l'ouvre toujours.
+- **Un point par série** : plein, elle est faite. Touche-le pour la revoir.
+- **La charge suit.** Change-la à la première série, elle est proposée aux
+  suivantes. Une pyramide garde ses paliers.
+- **Le repos fini reste affiché** et compte le temps qui dépasse.
+- **Une tenue s'enchaîne seule** : ▶ remplace le repos, valide la série à la fin
+  et relance le repos.
+- **Le corps ouvre l'onglet Suivi.** La région la plus travaillée est la plus vive.
+- **Plus lisible partout** : aucun petit texte, aucun gris pâle, aucun nom coupé.
+- **Un seul mode, le sombre.** Le réglage du thème disparaît.
+
+---
+
 ## 1.94.0
 
 **Un suivi juste.** Un audit complet a trouvé des chiffres faux ou trompeurs. Tes

@@ -367,56 +367,94 @@
   var chrono = (function () {
     var noeud = null, temps = null, jauge = null, quoi = null;
     var finA = 0, duree = 0, tick = null, actif = false;
+    /* DEUX GENRES : `repos` et `effort` (une tenue). Un seul chrono, mais le ▶
+       doit savoir lequel tourne — il coupait le repos au lieu de partir. */
+    var genre = 'repos', cible = null, fini = false, dit = '';
 
     function monter() {
       if (noeud) return;
       jauge = h('i');
       temps = h('div', { class: 'chrono-temps', text: '0:00' });
       quoi = h('div', { class: 'chrono-quoi' });
-      var plus = h('button', { class: 'bt bt-petit', text: '+30 s' });
-      plus.addEventListener('click', function () {
-        finA += 30000; duree += 30000; rendre(); ecrireEtat();
-      });
+      function decaler(ms) {
+        return function () {
+          if (fini) { fini = false; actif = true; finA = Date.now(); duree = 0;
+            quoi.textContent = dit; noeud.classList.remove('fini'); }
+          finA += ms; duree = Math.max(1000, duree + ms); rendre(); ecrireEtat();
+        };
+      }
+      var moins = h('button', { class: 'bt bt-petit chrono-moins', text: '−30', 'aria-label': 'Trente secondes de moins' });
+      moins.addEventListener('click', decaler(-30000));
+      var plus = h('button', { class: 'bt bt-petit chrono-plus', text: '+30', 'aria-label': 'Trente secondes de plus' });
+      plus.addEventListener('click', decaler(30000));
       var passer = h('button', { class: 'bt bt-petit bt-fantome', text: 'Passer' });
       passer.addEventListener('click', arreter);
       noeud = h('div', { class: 'chrono', role: 'timer', 'aria-live': 'off' },
         h('div', { class: 'chrono-corps' },
           h('div', { class: 'chrono-jauge' }, jauge),
-          h('div', { class: 'chrono-rangee' }, temps, quoi, plus, passer)
+          h('div', { class: 'chrono-rangee' }, temps, quoi, moins, plus, passer)
         ));
       document.body.appendChild(noeud);
     }
 
     function rendre() {
+      function mmss(s) { return Math.floor(s / 60) + ':' + (s % 60 < 10 ? '0' : '') + (s % 60); }
+      if (fini) {
+        /* LE REPOS FINI RESTE A L'ECRAN et compte ce qui depasse : la barre
+           disparaissait, et on ne savait plus s'il etait fini depuis cinq
+           secondes ou trois minutes. Dix minutes, puis elle se retire. */
+        var trop = Math.floor((Date.now() - finA) / 1000);
+        if (trop > 600) { arreter(); return; }
+        temps.textContent = '+' + mmss(trop);
+        return;
+      }
       var reste = Math.max(0, finA - Date.now());
-      var s = Math.ceil(reste / 1000);
-      temps.textContent = Math.floor(s / 60) + ':' + (s % 60 < 10 ? '0' : '') + (s % 60);
+      temps.textContent = mmss(Math.ceil(reste / 1000));
       jauge.style.width = (duree ? Math.max(0, reste / duree) * 100 : 0) + '%';
       if (reste <= 0) {
-        var libelle = quoi ? quoi.textContent : '';
-        arreter();
-        vibrer([120, 70, 120]);   // fin du repos : on le sent sans regarder
+        var libelle = quoi ? quoi.textContent : '', etait = genre, tenue = cible;
+        vibrer([120, 70, 120]);   // on le sent sans regarder
+        if (etait === 'effort') {
+          arreter();
+          /* PAR SES IDENTIFIANTS, pas par sa ligne : changer d'onglet redessine
+             l'ecran, et la ligne lancee n'existe plus. */
+          if (tenue) document.dispatchEvent(new CustomEvent('tenue-finie', { detail: tenue }));
+          return;
+        }
+        actif = false; fini = true;
+        noeud.classList.add('fini');
+        quoi.textContent = 'Repos fini';
+        if (A.store && A.store.poserChrono) A.store.poserChrono(null);
         if (A.store && A.store.etat().reglages.notifierRepos) notifierFinRepos(libelle);
+        rendre();
       }
     }
 
-    function lancer(finMs, dureeMs, libelle) {
+    function lancer(finMs, dureeMs, libelle, quel, serie) {
       monter();
+      /* Une tenue remplacee eteint son ▶. */
+      if (actif && genre === 'effort') document.dispatchEvent(new Event('chrono-arrete'));
       duree = dureeMs;
       finA = finMs;
-      quoi.textContent = libelle || '';
+      genre = quel || 'repos'; cible = serie || null; fini = false;
+      noeud.classList.remove('fini');
+      noeud.classList.toggle('effort', genre === 'effort');
+      dit = libelle || '';
+      quoi.textContent = dit;
       actif = true;
       noeud.classList.add('visible');
       document.body.classList.add('chrono-ouvert');
+      /* LE PAVE SE POSE DESSUS : il lui faut la vraie hauteur. */
+      document.documentElement.style.setProperty('--chrono', noeud.offsetHeight + 'px');
       clearInterval(tick);
       tick = setInterval(rendre, 200);
       rendre();
     }
 
-    function demarrer(secondes, libelle) {
-      if (!secondes || secondes <= 0) return;
+    function demarrer(secondes, libelle, quel, serie) {
+      if (!secondes || secondes <= 0) { arreter(); return; }
       var d = secondes * 1000;
-      lancer(Date.now() + d, d, libelle);
+      lancer(Date.now() + d, d, libelle, quel, serie);
       ecrireEtat();
     }
 
@@ -424,28 +462,34 @@
        stockage, et l'horodatage etant absolu, le temps restant est juste
        meme si la page est restee morte dix minutes. */
     function reprendre() {
+      /* DEJA EN ROUTE : le relancer faisait d'une tenue un repos. */
+      if (actif) return true;
       var c = A.store && A.store.chronoEnCours && A.store.chronoEnCours();
       if (!c) return false;
-      lancer(c.finA, c.duree || (c.finA - Date.now()), c.libelle);
+      lancer(c.finA, c.duree || (c.finA - Date.now()), c.libelle, c.genre, c.cible);
       return true;
     }
 
     function ecrireEtat() {
       if (A.store && A.store.poserChrono) {
-        A.store.poserChrono(actif ? finA : null, duree, quoi ? quoi.textContent : '');
+        A.store.poserChrono(actif ? finA : null, duree, dit, genre, cible);
       }
     }
 
     function arreter() {
       clearInterval(tick);
-      actif = false;
-      if (noeud) noeud.classList.remove('visible');
+      actif = false; fini = false; genre = 'repos'; cible = null;
+      if (noeud) noeud.classList.remove('visible', 'fini');
       document.body.classList.remove('chrono-ouvert');
+      document.documentElement.style.setProperty('--chrono', '0px');
+      document.dispatchEvent(new Event('chrono-arrete'));
       if (A.store && A.store.poserChrono) A.store.poserChrono(null);
     }
 
     return { demarrer: demarrer, arreter: arreter, reprendre: reprendre,
-             actif: function () { return actif; } };
+             actif: function () { return actif; },
+             enEffort: function () { return actif && genre === 'effort'; },
+             tient: function (id) { return !!(actif && cible && cible.serie === id); } };
   })();
 
   /* ---------- garder l'écran allumé ----------
@@ -488,6 +532,14 @@
       if (!a || (a.tagName !== 'INPUT' && a.tagName !== 'TEXTAREA')) return;
       var r = a.getBoundingClientRect();
       var bas = window.visualViewport.height + window.visualViewport.offsetTop;
+      /* La barre et le repos remontent AVEC le clavier : un champ de la page
+         peut etre cache derriere eux. Un panneau ou le pave passe devant. */
+      if (!a.closest('.panneau, .popo, .serie.active')) {
+        ['.onglets', '.chrono.visible'].forEach(function (s) {
+          var n = document.querySelector(s);
+          if (n && n.offsetHeight) bas = Math.min(bas, n.getBoundingClientRect().top);
+        });
+      }
       if (r.bottom > bas - 8) a.scrollIntoView({ block: 'center' });
     });
   }

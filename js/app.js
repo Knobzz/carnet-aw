@@ -3,7 +3,7 @@
   'use strict';
   var h = A.ui.h;
 
-  window.APP_VERSION = '1.94.0';
+  window.APP_VERSION = '1.95.0';
 
   var ONGLETS = [
     { id: 'seance',     nom: 'Séance',    icone: 'M7 7v10M17 7v10M7 12h10M3 9.5v5M21 9.5v5' },
@@ -38,18 +38,6 @@
      périmé DÉVALIDE la séance d'hier. Le geste ne fait pas rien, il fait
      l'inverse. */
   var jourRendu = null;
-
-  function appliquerTheme() {
-    var t = A.store.etat().reglages.theme;
-    if (t === 'auto') document.documentElement.removeAttribute('data-theme');
-    else document.documentElement.setAttribute('data-theme', t);
-    var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) {
-      var sombre = t === 'sombre' ||
-        (t === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
-      meta.setAttribute('content', sombre ? '#141c25' : '#eef1f3');
-    }
-  }
 
   function majAlerte() {
     var msg = A.store.panne();
@@ -88,9 +76,7 @@
     if (!v) return;
     jourRendu = A.m.aujourdHui();
     titreN.textContent = v.titre ? v.titre() : '';
-    sousTitreN.textContent = courant === 'seance' && A.store.etat().seanceEnCoursId
-      ? 'Valide chaque série ; le repos part tout seul.'
-      : '';
+    sousTitreN.textContent = v.sous ? v.sous() : '';
     sousTitreN.style.display = sousTitreN.textContent ? '' : 'none';
     majOnglets();
     majAlerte();
@@ -108,14 +94,6 @@
        propose de la redonner, et ce geste-la est a MB. */
     if (A.store.reprendreFichier) A.store.reprendreFichier();
     A.store.surPanne(function () { if (hote) majAlerte(); });
-    appliquerTheme();
-    if (window.matchMedia) {
-      var mq = window.matchMedia('(prefers-color-scheme: dark)');
-      var surChangement = function () { appliquerTheme(); };
-      if (mq.addEventListener) mq.addEventListener('change', surChangement);
-      else if (mq.addListener) mq.addListener(surChangement);
-    }
-
     titreN = h('h1');
     sousTitreN = h('span', { class: 'sous' });
     var entete = h('header', { class: 'entete' }, h('div', { style: 'flex:1;min-width:0' }, titreN, sousTitreN));
@@ -172,7 +150,7 @@
     }
   }
 
-  A.app = { aller: aller, rafraichir: rafraichir, appliquerTheme: appliquerTheme, demarrer: demarrer };
+  A.app = { aller: aller, rafraichir: rafraichir, demarrer: demarrer };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarrer);
   else demarrer();

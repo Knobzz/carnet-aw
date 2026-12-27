@@ -196,6 +196,10 @@
       d.chrono = { finA: brut.chrono.finA,
                    duree: +brut.chrono.duree || 0,
                    libelle: String(brut.chrono.libelle || '') };
+      if (brut.chrono.genre === 'effort' && brut.chrono.cible) {
+        d.chrono.genre = 'effort';
+        d.chrono.cible = { exo: String(brut.chrono.cible.exo), serie: String(brut.chrono.cible.serie) };
+      }
     }
 
     /* Les douleurs etaient une liste de chaines ; elles portent maintenant une
@@ -793,8 +797,10 @@
   /* Le repos en cours est ecrit tout de suite : si le systeme tue la page
      entre deux series — ce qui arrive des qu'on bascule vers un autre app —
      il doit se retrouver au retour, pas disparaitre. */
-  function poserChrono(finA, duree, libelle) {
+  function poserChrono(finA, duree, libelle, genre, cible) {
     etat.chrono = finA ? { finA: finA, duree: duree || 0, libelle: libelle || '' } : null;
+    /* Une tenue dit laquelle : elle se valide a la fin, meme apres un retour. */
+    if (finA && genre === 'effort' && cible) { etat.chrono.genre = genre; etat.chrono.cible = cible; }
     /* `voulu` : poser un repos est un geste, et il doit tenir meme sur un
        carnet encore sans substance — la toute premiere seance. */
     ecrire(true);

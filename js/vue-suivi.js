@@ -133,10 +133,10 @@
       }
       corps.appendChild(h('div', { class: 'item-ligne', style: 'padding:7px 0;align-items:center' },
         titre,
-        h('span', { style: 'font-size:.78rem', text: s.series + ' sér.' }),
+        h('span', { style: 'font-size:.82rem', text: s.series + ' sér.' }),
         h('span', { class: 'delai', dataset: { zone: A.m.zoneDelai(j) }, text: txt })));
       if (s.exercices.length) {
-        corps.appendChild(h('div', { class: 'item-resume', style: 'margin:-4px 0 4px 0;font-size:.76rem',
+        corps.appendChild(h('div', { class: 'item-resume', style: 'margin:-4px 0 4px 0;font-size:.82rem',
           text: s.exercices.join(', ') }));
       }
     });
@@ -286,7 +286,7 @@
       corps.appendChild(h('div', { style: 'margin-bottom:14px' },
         h('div', { class: 'item-ligne', style: 'align-items:baseline' },
           h('b', { text: A.m.nomZone(z) }),
-          h('span', { style: 'font-size:.78rem', text: pts.length + ' fois' })),
+          h('span', { style: 'font-size:.82rem', text: pts.length + ' fois' })),
         pente,
         h('div', { class: 'item-resume', style: 'margin-top:4px', text: resume })));
     });
@@ -740,7 +740,7 @@
         corps2.appendChild(h('div', { class: 'item-ligne', style: 'padding:6px 0' },
           h('b', { text: x.nom }),
           h('span', { text: x.series + ' sér.' })));
-        corps2.appendChild(h('div', { class: 'item-resume', style: 'margin:-4px 0 4px;font-size:.76rem',
+        corps2.appendChild(h('div', { class: 'item-resume', style: 'margin:-4px 0 4px;font-size:.82rem',
           text: ids.length
             ? ids.map(function (id) {
                 var etoile = duGeste.indexOf(id) < 0;
@@ -751,7 +751,7 @@
       });
       if (aUneEtoile) {
         corps2.appendChild(h('div', { class: 'item-resume',
-          style: 'margin-top:6px;font-size:.72rem',
+          style: 'margin-top:6px;font-size:.82rem',
           text: '* ce muscle ne vient pas de ce mouvement : il est sur un exercice '
               + 'qui porte aussi un autre geste.' }));
       }
@@ -1107,7 +1107,7 @@
      l'information seule — la forme est cerclee d'un trait, elle porte son
      total au survol, le chiffre est dans le tableau juste en dessous, et
      toucher une region allume sa ligne. */
-  var PALIERS_REGION = ['#ddc05f', '#dd9a39', '#d4691c', '#b83a12', '#99130a'];
+  var PALIERS_REGION = ['#704b22', '#93602f', '#c9742f', '#f0703a', '#ff4238'];
   function teinteRegion(valeur, maxi) {
     if (!valeur) return null;
     return PALIERS_REGION[Math.min(4, Math.floor(valeur / maxi * 5))];
@@ -1126,7 +1126,7 @@
     parSem.cles.forEach(function (c) { maxi = Math.max(maxi, totaux[c.id]); });
 
     f.appendChild(section('Régions — ' + periode.nom,
-      'Jaune : le moins. Rouge foncé : le plus. Gris : jamais servi. '
+      'Brun : le moins. Rouge vif : le plus. Gris : jamais servi. '
     + 'Touche une région pour filtrer les muscles.'));
 
     if (!maxi) {
@@ -1906,6 +1906,12 @@
        chercher quand quelque chose fait mal, pas tous les jours. */
     hote.appendChild(h('div', { class: 'portee',
       text: 'Séances de musculation. Les douleurs, elles, se lisent de partout.' }));
+    /* LE CORPS OUVRE L'ONGLET. MB, 27/12 : « Je ne vois plus les muscles du
+       corps humain ? » Il etait sixieme, trois ecrans plus bas. L'ordre qu'il
+       a pose le 28/10 tient toujours : la derniere sollicitation vient APRES
+       les muscles. */
+    hote.appendChild(blocRegions(e, periode, refaire));
+    hote.appendChild(blocMuscles(e, periode, refaire));
     hote.appendChild(blocVingtQuatre(e, function () { rendre(hote); }));
     hote.appendChild(blocRemarques(e, periode));
     hote.appendChild(blocStyleEntrainement(e, periode));
@@ -1914,8 +1920,6 @@
        C'est l'ordre que MB a demande le 28/10 pour cet onglet — ce qu'on
        travaille vient avant ou ca porte. */
     hote.appendChild(blocRegime(e, periode));
-    hote.appendChild(blocRegions(e, periode, refaire));
-    hote.appendChild(blocMuscles(e, periode, refaire));
     /* DERNIERE SOLLICITATION PASSE APRES MUSCLES, a la demande de MB du
        28/10. Elle repond a « qu'est-ce que je peux refaire aujourd'hui »,
        qui se pose APRES avoir vu ce qu'on travaille — pas avant. */

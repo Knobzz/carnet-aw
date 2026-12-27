@@ -295,7 +295,7 @@
 
       /* La cible tactile, à 320 px, sur les deux boutons du bandeau. */
       var bts = doc.querySelectorAll('.chrono .bt-petit');
-      v.egal(bts.length, 2, '[temoin] deux boutons : « + 30 s » et « Passer »');
+      v.egal(bts.length, 3, 'trois boutons : « −30 », « +30 » et « Passer » (1.95.0)');
       var minH = 999;
       Array.prototype.forEach.call(bts, function (b) {
         minH = Math.min(minH, b.getBoundingClientRect().height);
@@ -1539,7 +1539,9 @@
          APRES avoir vu ce qu'on travaille. */
       v.vrai(rang('Muscles') < rang('Dernière sollicitation'),
              '« Dernière sollicitation » vient APRÈS les muscles');
-      v.vrai(rang('Volume') < rang('Muscles'), 'le volume avant les muscles');
+      /* LE CORPS OUVRE L'ONGLET depuis la 1.95.0 : MB, 27/12, « je ne vois plus
+         les muscles du corps humain ? » Ce controle disait l'inverse. */
+      v.vrai(rang('Régions') === 0 && rang('Muscles') < rang('Volume'), 'le corps et ses muscles ouvrent l’onglet');
       v.vrai(rang('Muscles') < rang('Par structure'),
              'et les muscles avant « Par structure »');
       v.vrai(rang('Par structure') < rang('Douleur'),
@@ -3114,7 +3116,7 @@
               resaisit. Ce controle a servi deux fois le meme jour — il
               m'a d'abord montre que j'avais colle le bloc Taille AU
               MILIEU de « Mon poids ». */
-           + 'Thème · En salle · Mon poids · Ma taille · Exercices connus · Équipement · '
+           + 'En salle · Mon poids · Ma taille · Exercices connus · Équipement · '
            /* « SAUVEGARDE DE SECOURS » S'INSERE ICI le 04/11, apres que MB
               a tout perdu. Sa place n'est pas libre : juste APRES
               « Sauvegarde », du plus volontaire (exporter un fichier) au
@@ -5596,12 +5598,6 @@
          session que cette forme se paie. */
       if (!gos.length) return ranger();
 
-      /* L'EN-TETE SUIT, sinon tout glisse d'un cran. */
-      var e1 = blocs[0].parentNode.querySelector('.serie-entete')
-            || vue.querySelectorAll('.serie-entete')[0];
-      v.vrai(!!e1 && e1.className.indexOf('a-minuteur') >= 0,
-             'l’en-tête porte la même colonne que les lignes');
-
       v.vrai(gos[0].getBoundingClientRect().height >= 44,
              'le ▶ se touche au pouce ('
            + Math.round(gos[0].getBoundingClientRect().height) + ' px)');
@@ -6236,7 +6232,7 @@
         prec: Math.round(prec.getBoundingClientRect().width),
         droite: Math.round(ligne.getBoundingClientRect().right),
         cols: ligne.dataset.cols,
-        entetes: Array.prototype.map.call(doc.querySelectorAll('.serie-entete span'),
+        entetes: Array.prototype.map.call(ligne.querySelectorAll('.pas > label'),
           function (s) { return s.textContent; }).filter(function (t) { return t; })
       };
     }
@@ -6244,18 +6240,18 @@
     var m2 = mesurer(['charge', 'reps']);
     v.egal(m2.nbChamps, 2, 'le défaut affiche deux champs');
     v.egal(m2.cols, '2', 'et la ligne le dit à la grille');
-    v.egal(m2.entetes.join(','), 'Série,Précédent,Charge,Reps', 'les en-têtes nomment les colonnes');
+    v.egal(m2.entetes.join(','), 'kg,reps', 'chaque champ dit ce qu’il mesure');
     v.vrai(m2.miniChamp >= 40, 'à deux colonnes, le plus petit champ fait '
                              + m2.miniChamp + ' px — au moins 40');
 
     var m1 = mesurer(['duree']);
     v.egal(m1.nbChamps, 1, 'un isométrique n’affiche qu’un champ');
-    v.egal(m1.entetes.join(','), 'Série,Précédent,Sec', 'et sa colonne s’appelle Sec');
+    v.egal(m1.entetes.join(','), 'secondes', 'et il dit « secondes »');
     v.vrai(m1.miniChamp >= 40, 'il est large (' + m1.miniChamp + ' px)');
 
     var m3 = mesurer(['charge', 'reps', 'duree']);
     v.egal(m3.nbChamps, 3, 'trois colonnes donnent trois champs');
-    v.egal(m3.entetes.join(','), 'Série,Précédent,Charge,Reps,Sec', 'nommées dans l’ordre');
+    v.egal(m3.entetes.join(','), 'kg,reps,secondes', 'nommés dans l’ordre');
     v.vrai(m3.miniChamp >= 40,
            'À TROIS COLONNES, le plus petit champ fait ' + m3.miniChamp
          + ' px — c’est la mesure qui décide si trois colonnes tiennent à 320 px');

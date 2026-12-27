@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Épreuve — la séance au pouce</title>
+<!-- 1.95.0, 2026-12-27. Bac à sable seulement (clé carnet-aw-bac).
+     Chute : ?racine=../_avant_pouce/ (la 1.94.0).
+     Le cas 1 compare TOUT le suivi avant/après : il lui faut la 1.94.0 montée,
+       git archive 4d3aebe | tar -x -C _avant_pouce -->
+<style>
+ body{font:14px/1.5 system-ui,sans-serif;margin:0;padding:14px;background:#111;color:#eee}
+ h1{font-size:17px;margin:0} h2{font-size:14px;margin:14px 0 4px}
+ .l{font:12.5px ui-monospace,monospace;white-space:pre-wrap}.ok{color:#7ee08a}.ko{color:#ff8d8d}
+ iframe{position:fixed;left:0;top:0;width:390px;height:844px;border:0;opacity:0;pointer-events:none}
+</style></head><body>
+<h1>La séance au pouce</h1><p id="score">en cours…</p><div id="s"></div>
+<script>
+(async function () {
+  'use strict';
+  var S = document.getElementById('s'), bons = 0, total = 0;
+  var q = /[?&]racine=([^&]+)/.exec(location.search), R = '../';
+  if (q && /^\.\.\/[A-Za-z0-9_\-]+\/$/.test(decodeURIComponent(q[1]))) R = decodeURIComponent(q[1]);
+  function ligne(c, t) { var d = document.createElement('div'); d.className = 'l ' + c; d.textContent = t; S.appendChild(d); }
+  function egal(o, a, t) { total++; var ok = String(o) === String(a); if (ok) bons++;
+    ligne(ok ? 'ok' : 'ko', (ok ? '✓ ' : '✗ ') + t + (ok ? '' : '\n    attendu ' + a + ' · obtenu ' + o)); }
+  function vrai(o, t) { egal(!!o, true, t); }
+  function pause(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function vider() { ['', '-filet', '-illisible'].forEach(function (x) { localStorage.removeItem('carnet-aw-bac' + x); }); }
+  async function monter(racine, l, h2) {
+    var r = await fetch(racine + 'index.html?t=' + Date.now()); if (!r.ok) return null;
+    var h = (await r.text()).replace(/\?v=[^"'&]*/g, '?v=' + Date.now() + Math.random())
+      .replace(/<head([^>]*)>/i, '<head$1><style>html{scrollbar-width:none}</style><base href="' + racine + '"><scr' + 'ipt>window.__BAC_A_SABLE=1;</scr' + 'ipt>');
+    var f = document.createElement('iframe'); f.style.width = (l || 390) + 'px'; f.style.height = (h2 || 844) + 'px'; document.body.appendChild(f);
+    await new Promise(function (r) { f.onload = r; f.srcdoc = h; }); await pause(250); f.onload = null; return f;
+  }
+  async function cas(titre, corps, l, h2) {
+    var h = document.createElement('h2'); h.textContent = titre; S.appendChild(h); vider();
+    var f = await monter(R, l, h2);
+    try { await corps(f.contentWindow, f.contentWindow.App, f.contentWindow.App.m); }
+    catch (e) { total++; ligne('ko', '✗ CE CAS A PLANTÉ : ' + e.message); }
+    f.remove(); await pause(350);
+  }
+  function ex(m, nom, series, x) { return m.exerciceProgramme(Object.assign({ nom: nom, aw: true, reposSecondes: 90, series: series }, x || {})); }
+  function lancer(A, exos) { var m = A.m, e = A.store.vide(), p = m.programme('Essai'); p.exercices = m.renumeroter(exos); e.programmes = [p];
+    A.store.remplacer(e); A.vues.seance.lancer(A.store.etat().programmes[0]); return A.store.etat().seances[0]; }
+  function bt(w, t) { return [].filter.call(w.document.querySelectorAll('button'), function (b) { var x = b.textContent.trim(); return x.indexOf(t) === 0 || (b.closest('.popo') && x.indexOf(t) === 1); }).pop(); }
+  function pave(w) { return w.document.querySelector('.serie.active'); }
+  /* `_valider` : le geste sans la garde du double appui, que le cas 10 mesure. */
+  function valider(w) { var p = pave(w); if (p._valider) p._valider(); else p.querySelector('.serie-ok').click(); }
+  function champs(w) { return [].map.call(pave(w).querySelectorAll('.serie-saisie'), function (c) { return c.value || c.placeholder; }).join(' × '); }
+  function s3(c, r) { return [{ chargeCible: c, repsCible: r }, { chargeCible: c, repsCible: r }, { chargeCible: c, repsCible: r }]; }
+
+  /* ---- 1. LE SUIVI, AVANT ET APRES ---- */
+  var t1 = document.createElement('h2'); t1.textContent = '1. Ton suivi est identique avant et après'; S.appendChild(t1); vider();
+  var av = await monter('../_avant_pouce/');
+  if (!av || !av.contentWindow.App) { ligne('', '[temoin] la 1.94.0 n’est pas montée : CE CAS N’EST PAS JOUÉ'); if (av) av.remove(); }
+  else {
+    var A0 = av.contentWindow.App, m0 = A0.m, e0 = A0.store.vide(), k;
+    var jour = function (n) { var d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
+    var pr = m0.programme('Lourd'); pr.exercices = m0.renumeroter([ex(m0, 'Pronation', s3('24', '10'), { cote: 'droit', outils: ['Iron Wrist'], consigne: 'Tenue 3 s' }), ex(m0, 'Cup hold', [{ chargeCible: '20', dureeCible: '30' }], { colonnes: ['charge', 'duree'] }), ex(m0, 'Traction', s3('', '8'), { typeCharge: 'poids_corps' }), ex(m0, 'Bande', s3('rouge', '15'), { typeCharge: 'elastique' })]);
+    e0.programmes = [pr];
+    for (k = 80; k > 0; k -= 2) { var se = m0.seanceMuscu(pr); se.date = jour(k); se.note = 'n' + k; se.rpeGlobal = 7; se.dureeMin = 61;
+      if (k % 10 === 0) se.douleurs = [{ zone: 'coude_medial', cote: 'droit', intensite: k % 7 }];
+      se.exercices.forEach(function (x, i) { x.series.forEach(function (s) { s.chargeReel = i === 3 ? 'rouge' : '2' + (k % 9) + ',5'; s.repsReel = '9'; s.dureeReel = i === 1 ? '31' : ''; s.rpe = 8; s.faite = true; s.faiteA = new Date().toISOString(); }); }); e0.seances.push(se);
+      var sp = m0.seanceSparring(); sp.date = jour(k); sp.cote = 'gauche'; sp.rounds = 6; sp.partenaires = 'Marc'; e0.seances.push(sp); }
+    m0.poserPesee(e0, jour(30), 78.4); m0.majCatalogueOutils(e0, 'Iron Wrist', 'Poignées AW'); m0.majReglageOutil(e0, 'Iron Wrist', 'Dehors', ['ecrl']);
+    m0.ajouterAuDictionnaire(e0, 'Tenue maison', ['biceps'], ['charge', 'duree']); m0.ajouterRoutineRecup(e0, 'Soir'); e0.reglages.theme = 'clair';
+    A0.store.remplacer(e0); A0.store.sauver(true); await pause(300);
+    var photo = function (x) { var o = JSON.parse(JSON.stringify(x)); ['rev', 'revA', 'modifieA', 'chrono'].forEach(function (c) { delete o[c]; }); return o; };
+    var avant = photo(A0.store.etat()); av.remove(); await pause(350);
+    var ap = await monter(R), A1 = ap.contentWindow.App;
+    ['seance', 'programmes', 'journal', 'suivi', 'recup', 'reglages'].forEach(function (v) { A1.app.aller(v); });
+    A1.store.sauver(true); await pause(300); ap.remove(); await pause(350);
+    ap = await monter(R); var apres = photo(ap.contentWindow.App.store.etat());
+    vrai(avant.seances.length === 80 && avant.seances[0].exercices[0].series[0].chargeReel, '[temoin] le carnet comparé est plein : ' + avant.seances.length + ' séances');
+    Object.keys(avant).forEach(function (c) { if (JSON.stringify(avant[c]) !== JSON.stringify(apres[c])) ligne('ko', '    diffère : ' + c); });
+    egal(JSON.stringify(apres) === JSON.stringify(avant), true, 'chaque séance, série, douleur, pesée et réglage relu est le même, octet pour octet');
+    ap.remove(); await pause(350);
+  }
+
+  await cas('2. La série en cours est sous le pouce, et rien n’est caché', async function (w, A, m) {
+    lancer(A, [ex(m, 'Pronation', s3('24', '10')), ex(m, 'Curl', s3('18', '10')), ex(m, 'Rising', s3('30', '12'))]); await pause(150);
+    var d = w.document, p = pave(w), r = p && p.getBoundingClientRect(), b = d.querySelector('.onglets').getBoundingClientRect();
+    vrai(p, 'une série est en cours, affichée en bas');
+    vrai(r.bottom <= b.top + 1 && r.top > 844 * .5, 'elle tient dans la moitié basse, au-dessus des onglets');
+    egal([].filter.call(d.querySelectorAll('.serie'), function (l) { return l.offsetHeight; }).length, 1, 'une seule à la fois');
+    egal(d.querySelectorAll('.point').length, 9, 'chaque série a son point en haut');
+    valider(w); await pause(120); var ch = d.querySelector('.chrono').getBoundingClientRect(); r = pave(w).getBoundingClientRect();
+    vrai(r.bottom <= ch.top + 1 && ch.bottom <= b.top + 1, 'le repos se glisse entre la saisie et les onglets, sans rien couvrir');
+    w.scrollTo(0, 99999); await pause(80);
+    vrai(bt(w, 'Supprimer cette séance').getBoundingClientRect().bottom <= pave(w).getBoundingClientRect().top, 'en bas de page, le dernier bouton reste accessible');
+  });
+
+  await cas('3. Valider enchaîne tout seul', async function (w, A, m) {
+    var se = lancer(A, [ex(m, 'Pronation', s3('24', '10')), ex(m, 'Curl', s3('18', '10'))]), n = 0; await pause(120);
+    w.document.querySelectorAll('.exo-ouvrir')[1].click(); await pause(40);
+    vrai(/Curl/.test(pave(w).textContent), 'toucher un exercice l’ouvre');
+    while (pave(w) && n < 20) { valider(w); n++; await pause(20); }
+    egal(n, 6, 'six séries, six appuis');
+    egal(se.exercices.map(function (x) { return x.series.map(function (s) { return s.chargeReel + '×' + s.repsReel; }).join(' '); }).join(' | '), '24×10 24×10 24×10 | 18×10 18×10 18×10', 'le prévu devient le fait');
+    w.document.querySelectorAll('.point')[0].click(); await pause(40);
+    vrai(pave(w) && /Validée/.test(pave(w).textContent), 'un point rouvre une série faite'); valider(w); await pause(40);
+    egal(se.exercices[0].series[0].faite, false, 'et on peut l’annuler');
+  });
+
+  await cas('4. La charge suit, sans déformer une pyramide', async function (w, A, m) {
+    var se = lancer(A, [ex(m, 'Droit', s3('60', '10')), ex(m, 'Pyramide', [{ chargeCible: '20', repsCible: '10' }, { chargeCible: '22', repsCible: '8' }, { chargeCible: '24', repsCible: '6' }])]); await pause(120);
+    var c = pave(w).querySelector('.serie-saisie'); c.value = '62,5'; c.dispatchEvent(new w.Event('input')); valider(w); await pause(40);
+    egal(champs(w), '62,5 × 10', 'la série 2 propose la charge de la série 1');
+    egal(se.exercices[0].series[1].chargeReel, '', '[temoin] proposée, pas écrite : rien n’est enregistré avant le ✓');
+    valider(w); valider(w); await pause(40);
+    egal(se.exercices[0].series[2].chargeReel, '62,5', 'jusqu’à la dernière');
+    c = pave(w).querySelector('.serie-saisie'); c.value = '21'; c.dispatchEvent(new w.Event('input')); valider(w); await pause(40);
+    egal(champs(w), '22 × 8', 'une pyramide garde ses paliers');
+  });
+
+  await cas('5. Corriger sans clavier', async function (w, A, m) {
+    var se = lancer(A, [ex(m, 'Curl', [{ chargeCible: '17,5', repsCible: '10' }]), ex(m, 'Bande', [{ chargeCible: 'rouge', repsCible: '15' }], { typeCharge: 'elastique' }), ex(m, 'Libre', [{}])]); await pause(120);
+    var b = pave(w).querySelectorAll('.pas button'); b[1].click(); b[2].click(); b[2].click();
+    egal(champs(w), '18,5 × 8', '+ et − partent de la valeur proposée, et gardent la virgule');
+    egal(se.exercices[0].series[0].chargeReel + '/' + se.exercices[0].series[0].repsReel, '18,5/8', 'et c’est enregistré');
+    valider(w); await pause(40);
+    egal(pave(w).querySelectorAll('.pas button').length, 2, 'une bande élastique n’a pas de + : son champ est du texte'); valider(w); await pause(40);
+    valider(w); egal(se.exercices[2].series[0].faite, false, 'une série vide prévient au premier ✓'); valider(w);
+    egal(se.exercices[2].series[0].faite, true, '[temoin] et se valide au second : on n’empêche rien');
+  });
+
+  await cas('6. Le repos et la tenue', async function (w, A, m) {
+    var se = lancer(A, [ex(m, 'Cup hold', [{ chargeCible: '20', dureeCible: '1' }, { chargeCible: '20', dureeCible: '40' }], { colonnes: ['charge', 'duree'], reposSecondes: 1 })]); await pause(120);
+    A.ui.chrono.demarrer(60, 'repos'); pave(w).querySelector('.serie-go').click(); await pause(80);
+    vrai(A.ui.chrono.enEffort && A.ui.chrono.enEffort(), '▶ pendant un repos lance la tenue, en un appui');
+    await pause(1400); egal(se.exercices[0].series[0].faite, true, 'au bout de la tenue, la série se valide');
+    egal(w.document.querySelectorAll('.serie-go[aria-pressed=true]').length, 0, 'et ▶ s’éteint');
+    await pause(2200); var c = w.document.querySelector('.chrono');
+    vrai(c.classList.contains('visible') && /Repos fini/.test(c.textContent) && /\+0:0/.test(c.textContent), 'le repos fini reste affiché et compte le dépassement');
+    valider(w); await pause(60); vrai(!c.classList.contains('fini'), 'la série suivante relance un repos');
+  });
+
+  await cas('7. Aucune action perdue', async function (w, A, m) {
+    var se = lancer(A, [ex(m, 'Un', s3('24', '10'), { consigne: 'Lent', cote: 'gauche' }), ex(m, 'Deux', s3('18', '10'))]), d = w.document; await pause(120);
+    var t = function () { return d.querySelector('.popo').textContent; };
+    d.querySelector('.exo .bt-icone').click(); await pause(60);
+    egal(['Voir l’historique', 'Modifier l’exercice', 'Dupliquer dans la séance', 'Descendre', 'Retirer de la séance'].filter(function (x) { return t().indexOf(x) < 0; }).join(), '', '[temoin] le menu ⋯ est complet');
+    bt(w, 'Descendre').click(); await pause(60);
+    egal(se.exercices[0].nom + '/' + d.querySelector('.exo h3').textContent, 'Deux/Deux', '[temoin] Descendre déplace');
+    vrai(/Gauche/.test(d.querySelectorAll('.exo-titre')[1].textContent) && /gauche/.test(pave(w).textContent), 'le bras se lit dans la liste et dans la saisie');
+    pave(w).querySelector('.serie-num').click(); await pause(60); vrai(/Dégressive/.test(t()) && /RPE/.test(t()), '[temoin] type et RPE sont là');
+    bt(w, 'Dégressive').click(); await pause(60); egal(se.exercices[1].series[0].type, 'degressive', '[temoin] et le type change');
+    bt(w, '+ Série').click(); await pause(40); egal(d.querySelectorAll('.exo')[1].querySelectorAll('.point').length + d.querySelectorAll('.exo')[0].querySelectorAll('.point').length, 7, '+ Série ajoute un point');
+    vrai(/Lent/.test(d.body.textContent) && bt(w, '+ Ajouter un exercice') && bt(w, 'Terminer la séance'), '[temoin] consigne, ajout et fin sont là');
+    d.querySelectorAll('.exo .bt-icone')[1].click(); await pause(60); bt(w, 'Retirer').click(); await pause(60); bt(w, 'Oui, retirer').click(); await pause(80);
+    vrai(pave(w) && /Deux/.test(pave(w).textContent), 'retirer l’exercice en cours passe au suivant');
+    var note = d.querySelector('textarea'); note.focus(); note.dispatchEvent(new w.FocusEvent('focusin', { bubbles: true })); await pause(40);
+    egal(pave(w).offsetHeight, 0, 'écrire une note efface la saisie, pour voir ce qu’on écrit');
+  });
+
+  await cas('8. Lisible partout : 13 px et 4,5:1 au moins', async function (w, A, m) {
+    var e = A.store.vide(), p = m.programme('Essai'); p.exercices = [ex(m, 'Extension verticale des triceps', s3('32,5', '12')), ex(m, 'Curl', s3('18', '10'))]; e.programmes = [p];
+    for (var i = 1; i < 12; i++) { var s = m.seanceMuscu(p); s.date = '2026-1' + (i % 3) + '-1' + (i % 9); s.exercices.forEach(function (x) { x.muscles = ['biceps', 'fcr']; x.series.forEach(function (y) { y.chargeReel = '20'; y.repsReel = '8'; y.faite = true; }); }); s.douleurs = [{ zone: 'coude_medial', cote: 'droit', intensite: 3 }]; e.seances.push(s); }
+    A.store.remplacer(e); A.vues.seance.lancer(A.store.etat().programmes[0]);
+    function L(c) { var v = c.match(/[\d.]+/g).slice(0, 3).map(function (x) { x /= 255; return x <= .04045 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4); }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; }
+    function F(n) { while (n) { var b = w.getComputedStyle(n).backgroundColor, x = b.match(/[\d.]+/g); if (x && (x.length < 4 || +x[3] > .9)) return b; n = n.parentElement; } return 'rgb(255,255,255)'; }
+    var petit = {}, pale = {}, large = [];
+    for (var v of ['seance', 'programmes', 'journal', 'suivi', 'recup', 'reglages']) { A.app.aller(v); await pause(120);
+      if (w.document.documentElement.scrollWidth > w.innerWidth) large.push(v);
+      w.document.querySelectorAll('body *').forEach(function (n) { if (!n.getClientRects().length || n.closest('svg,script,style,.planche-rang')) return; /* planche-rang : blanc sur un voile, au-dessus d'une image — un calcul de fond n'y voit rien */
+        if (![].some.call(n.childNodes, function (c) { return c.nodeType === 3 && c.textContent.trim(); })) return;
+        var s = w.getComputedStyle(n), a = L(s.color), b = L(F(n)), r = (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+        if (parseFloat(s.fontSize) < 13) petit[v + ' ' + (n.className || n.tagName)] = 1; if (r < 4.5) pale[v + ' ' + (n.className || n.tagName) + ' ' + r.toFixed(1)] = 1; }); }
+    egal(Object.keys(petit).slice(0, 8).join(', '), '', 'aucun texte sous 13 px'); egal(Object.keys(pale).slice(0, 8).join(', '), '', 'aucun texte pâle');
+    egal(large.join(), '', '[temoin] rien ne déborde à 360 px');
+    var pr = (await (await fetch(R + 'js/vue-suivi.js')).text()).match(/PALIERS_REGION = \[([^\]]+)/)[1].match(/#[0-9a-f]{6}/g), g = w.getComputedStyle(w.document.documentElement);
+    egal([1, 2, 3, 4, 5].map(function (n) { return g.getPropertyValue('--chaleur-' + n).trim(); }).join(), pr.join(), 'la légende du corps emploie les couleurs du corps');
+    A.app.aller('suivi'); vrai(w.document.querySelector('.corps-regions').getBoundingClientRect().top < 640, 'le corps ouvre l’onglet Suivi');
+  }, 360, 740);
+
+  await cas('9. Sur un petit téléphone', async function (w, A, m) {
+    lancer(A, [ex(m, 'Pronation', [{ chargeCible: '24', repsCible: '10', dureeCible: '30' }, {}], { colonnes: ['charge', 'reps', 'duree'] }), ex(m, 'Curl', s3('18', '10'))]); await pause(120);
+    valider(w); await pause(100); var p = pave(w), mini = 999;
+    p.querySelectorAll('.serie-saisie').forEach(function (c) { mini = Math.min(mini, c.getBoundingClientRect().width); });
+    vrai(mini >= 60, 'trois colonnes à 320 px : le plus petit champ fait ' + Math.round(mini) + ' px');
+    vrai([].every.call(p.querySelectorAll('button'), function (b) { var r = b.getBoundingClientRect(); return r.width >= 43.5 && r.height >= 43.5; }), 'chaque bouton se touche au pouce');
+    var libre = p.getBoundingClientRect().top - w.document.querySelector('.entete').getBoundingClientRect().bottom;
+    vrai(libre >= 110, 'et il reste ' + Math.round(libre) + ' px pour la liste, repos ouvert');
+  }, 320, 640);
+
+  await cas('10. Ce que la relecture a trouvé', async function (w, A, m) {
+    var d = w.document, se = lancer(A, [ex(m, 'Curl', s3('60', '8')), ex(m, 'Tenue', [{ dureeCible: '2' }, { dureeCible: '2' }], { colonnes: ['duree'], reposSecondes: 30 })]); await pause(120);
+    var faites = function () { return se.exercices[0].series.filter(function (s) { return s.faite; }).length; };
+    pave(w).querySelector('.serie-ok').click(); pave(w).querySelector('.serie-ok').click();
+    egal(faites(), 1, 'un double appui ne valide pas la série suivante'); await pause(560);
+    pave(w).querySelector('.serie-ok').click(); egal(faites(), 2, '[temoin] un vrai second appui, lui, valide'); await pause(560);
+    pave(w).querySelector('.serie-ok').dispatchEvent(new w.Event('pointerdown')); await pause(650);
+    vrai(/Curl, série 2/.test(d.querySelector('.popo').textContent), 'pendant le repos, l’appui long note la série finie'); bt(w, '9').click(); pave(w).querySelector('.serie-ok').click(); await pause(60);
+    egal(se.exercices[0].series.map(function (s) { return s.rpe == null ? '-' : s.rpe; }).join(), '-,9,-', 'et elle seule');
+    se.exercices[0].series[1].chargeReel = '62,5'; d.querySelectorAll('.point')[2].click(); await pause(40);
+    egal(champs(w), '62,5 × 8', '[temoin] la charge changée est proposée'); pave(w).querySelector('.serie-num').click(); await pause(60); bt(w, 'Dégressive').click(); await pause(60);
+    var vu = champs(w); pave(w)._valider(); egal(se.exercices[0].series[2].chargeReel + ' × ' + se.exercices[0].series[2].repsReel, vu, 'après un changement de type, le ✓ enregistre ce qui est affiché');
+    d.querySelector('.exo-ouvrir').click(); await pause(40); d.querySelector('.exo.ouvert .serie-actions button:last-child').click(); await pause(40);
+    vrai(!pave(w).classList.contains('faite') && se.exercices[0].series.length === 4, '+ Série sur un exercice fini ouvre la nouvelle'); pave(w)._valider(); await pause(60);
+    vrai(/Tenue/.test(pave(w).textContent), '[temoin] puis on passe à la tenue');
+    pave(w).querySelector('.serie-go').click(); await pause(60);
+    egal(w.getComputedStyle(d.querySelector('.chrono-moins')).visibility, 'hidden', 'pas de −30 pendant une tenue');
+    A.app.aller('journal'); await pause(300); A.app.aller('seance'); await pause(150);
+    vrai(A.ui.chrono.enEffort() && d.querySelector('.serie-go[aria-pressed=true]'), 'changer d’onglet garde la tenue, et ▶ reste allumé');
+    A.app.aller('journal'); await pause(2300);
+    vrai(se.exercices[1].series[0].faite && !A.ui.chrono.enEffort() && A.ui.chrono.actif(), 'finie depuis le Journal, elle est validée et le repos part');
+  });
+
+  await cas('11. Sans cible, une pyramide reste une pyramide', async function (w, A, m) {
+    var e = A.store.vide(), p = m.programme('Essai'); p.exercices = [ex(m, 'Pyr', [{}, {}, {}]), ex(m, 'Droit', [{}, {}, {}])]; e.programmes = [p];
+    var v = m.seanceMuscu(p); v.date = '2026-12-01'; [['20', '22', '24'], ['60', '60', '60']].forEach(function (l, i) { l.forEach(function (c, j) { var s = v.exercices[i].series[j]; s.chargeReel = c; s.repsReel = String(12 - 2 * j); s.faite = true; }); }); e.seances = [v];
+    A.store.remplacer(e); A.vues.seance.lancer(A.store.etat().programmes[0]); var se = A.store.etat().seances.filter(function (x) { return x.date !== '2026-12-01'; })[0]; await pause(120);
+    for (var i = 0; i < 3; i++) { pave(w)._valider(); await pause(30); }
+    egal(se.exercices[0].series.map(function (s) { return s.chargeReel + '×' + s.repsReel; }).join(' '), '20×12 22×10 24×8', 'trois ✓ redonnent la dernière fois');
+    var c = pave(w).querySelector('.serie-saisie'); c.value = '65'; c.dispatchEvent(new w.Event('input')); pave(w)._valider(); await pause(30);
+    egal(champs(w), '65 × 10', 'et une charge droite changée suit');
+  });
+
+  await cas('12. L’éditeur et le Journal montrent tout', async function (w, A, m) {
+    var se = lancer(A, [ex(m, 'Pronation', s3('24', '10'), { consigne: 'Lent', cote: 'droit' })]), d = w.document; se.exercices[0].series[0].faite = true; se.exercices[0].series[0].chargeReel = '24';
+    A.app.aller('programmes'); await pause(80); bt(w, 'Modifier').click(); await pause(200);
+    var vu = function (s) { var n = d.querySelector('.panneau ' + s); return !!(n && n.offsetHeight); };
+    var plus = [].filter.call(d.querySelectorAll('.panneau button'), function (b) { return b.textContent === '+ Série'; })[0], n = d.querySelectorAll('.panneau .plan-ligne').length;
+    vrai(plus && plus.offsetHeight >= 40, 'éditeur : « + Série » est là'); plus.click(); egal(d.querySelectorAll('.panneau .plan-ligne').length, n + 1, 'éditeur : et il ajoute une série');
+    vrai(vu('.consigne') && vu('.exo-meta'), 'éditeur : consigne, repos et bras se lisent');
+    egal(w.getComputedStyle(d.querySelector('.panneau .serie-num'), '::before').content, 'none', 'éditeur : la colonne du numéro garde son seul chiffre');
+    d.querySelector('.panneau-entete .bt-icone').click(); await pause(300); A.app.aller('journal'); await pause(80); d.querySelector('#vue .item, .app .item').click(); await pause(250);
+    vrai(vu('.consigne') && vu('.exo-meta'), 'Journal : consigne et bras se lisent');
+  });
+
+  vider();
+  document.getElementById('score').textContent = bons + ' / ' + total + '  (' + R + ')';
+  document.title = bons + '/' + total + ' — la séance au pouce';
+})();
+</script></body></html>

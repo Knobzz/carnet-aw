@@ -17,6 +17,76 @@
   function sauver() { A.store.sauver(); }
 
   /* ------------------------------------------------------------------
+     LA SERIE EN COURS — une seule, et c'est elle le pave du bas.
+
+     Ses identifiants plutot que ses objets : changer d'onglet redessine tout,
+     et un import remplace l'etat entier. */
+  var ici = null;                     // { exo: id, serie: id }
+  var avanceA = 0;                    // quand on est passe seul a la suivante
+  var derniere = null;                // le RPE de la serie qu'on vient de valider
+
+  /* LA TENUE EST FINIE : sa serie se valide, ou qu'on soit dans le carnet. */
+  document.addEventListener('tenue-finie', function (e) {
+    var b = blocDe(e.detail.exo);
+    if (!b) return;
+    b.exo.series.forEach(function (s, i) {
+      if (s.id === e.detail.serie && !s.faite && b.liste.children[i]) b.liste.children[i]._valider();
+    });
+  });
+  document.addEventListener('chrono-arrete', function () {
+    Array.prototype.forEach.call(document.querySelectorAll('.serie-go[aria-pressed="true"]'), function (g) {
+      g.setAttribute('aria-pressed', 'false');
+    });
+  });
+
+  function blocDe(exoId) {
+    return refs && refs.blocs.filter(function (b) { return b.exo.id === exoId; })[0];
+  }
+
+  /* La prochaine serie a faire : d'abord la suite du meme exercice, puis ce
+     qui y manque, puis les exercices suivants en faisant le tour. */
+  function prochaine() {
+    var blocs = refs.blocs, depart = 0, rang = -1;
+    blocs.forEach(function (b, i) {
+      if (ici && b.exo.id === ici.exo) {
+        depart = i;
+        b.exo.series.forEach(function (s, j) { if (s.id === ici.serie) rang = j; });
+      }
+    });
+    for (var k = 0; k < blocs.length; k++) {
+      var b = blocs[(depart + k) % blocs.length], l = b.exo.series, n = l.length;
+      for (var j = 0; j < n; j++) {
+        var s = l[k === 0 ? (rang + 1 + j) % n : j];
+        if (!s.faite) return { exo: b.exo.id, serie: s.id };
+      }
+    }
+    return null;
+  }
+
+  function activer(cible, defiler) {
+    ici = cible;
+    refs.blocs.forEach(function (b) {
+      var ouvert = !!ici && b.exo.id === ici.exo;
+      b.bloc.classList.toggle('ouvert', ouvert);
+      Array.prototype.forEach.call(b.liste.children, function (l, i) {
+        l.classList.toggle('active', ouvert && b.exo.series[i] && b.exo.series[i].id === ici.serie);
+      });
+      b.maj();
+      if (ouvert && defiler && b.bloc.scrollIntoView) b.bloc.scrollIntoView({ block: 'nearest' });
+    });
+    var a = hote.querySelector('.serie.active');
+    document.documentElement.style.setProperty('--pave', (a ? a.offsetHeight : 0) + 'px');
+  }
+
+  /* Apres un ajout, un retrait ou une edition : la serie en cours existe-t-elle
+     encore ? Sinon on passe a la prochaine, jamais a rien par surprise. */
+  function revoir() {
+    var b = ici && blocDe(ici.exo);
+    var la = b && b.exo.series.some(function (s) { return s.id === ici.serie; });
+    activer(la ? ici : prochaine());
+  }
+
+  /* ------------------------------------------------------------------
      totaux — trois textContent, rien d'autre
      ------------------------------------------------------------------ */
   function majTotaux() {
@@ -43,6 +113,8 @@
     if (v.tempsSousTension) bouts.push(A.m.texteTempsSousTension(v));
     refs.reps.textContent = bouts.join(' · ');
     refs.exclus.textContent = A.m.texteHorsTonnage(v);
+    refs.avance.style.width = (v.series ? v.seriesFaites / v.series * 100 : 0) + '%';
+    refs.blocs.forEach(function (b) { b.maj(); });
 
     /* LA QUATRIEME CASE, et elle n'apparaît QUE s'il y a un chiffre. Une
        série au poids du corps sans pesée antérieure n'en produit pas : une
@@ -116,7 +188,9 @@
                    /* Le type decide du rang : la colonne PRECEDENT de tout
                       l'exercice doit etre relue, pas seulement cette ligne. */
                    rafraichirPrecedents(exo, listeNoeud);
-                   sauver();
+                   /* La valeur proposee aussi depend du type : sans ca l'ecran
+                      montrait 62,5 et le ✓ enregistrait 60. */
+                   majTotaux(); sauver();
                  } };
       }).concat([
         { lettre: 'R', nom: serie.rpe == null ? 'Noter le RPE' : 'RPE : ' + serie.rpe,
@@ -147,14 +221,49 @@
     cols.forEach(function (id) {
       var def = A.m.colonne(id);
       champs[id] = h('input', { class: 'serie-saisie', type: 'text',
-        inputmode: def.mode(tc), enterkeyhint: 'next',
-        value: serie[def.reel] || '', placeholder: serie[def.cible] || def.label(tc),
+        inputmode: def.mode(tc), enterkeyhint: 'next', value: serie[def.reel] || '',
         'aria-label': def.label(tc) + ', série ' + (rang + 1) + ' de ' + exo.nom });
       champs[id].addEventListener('input', function () {
         serie[def.reel] = champs[id].value;
         majTotaux(); sauver();
       });
     });
+
+    /* LA VALEUR PROPOSEE se relit a chaque changement : elle depend de la serie
+       d'avant. Elle reste un PLACEHOLDER — rien n'est ecrit tant qu'on n'a pas
+       valide. */
+    function proposer(id) {
+      return A.m.valeurProposee(exo, exo.series.indexOf(serie), id, btPrec._prec, function (i) {
+        var l = listeNoeud.children[i];
+        return l && l.querySelector('.serie-prec')._prec;
+      });
+    }
+    ligne._proposer = function () {
+      cols.forEach(function (id) {
+        var p = proposer(id);
+        champs[id].placeholder = p || '—';
+      });
+    };
+
+    /* − ET + : corriger sans clavier. Une charge en texte (« rouge ») n'a pas
+       de plus ni de moins. */
+    var PAS = { charge: 1, reps: 1, duree: 5 };
+    function lireNombre(id, texte) { return id === 'duree' ? A.m.secondes(texte) : A.m.nombre(texte); }
+    function boutonPas(id, sens) {
+      var def = A.m.colonne(id);
+      var b = h('button', { type: 'button', text: sens > 0 ? '+' : '−',
+        'aria-label': (sens > 0 ? 'Augmenter' : 'Diminuer') + ' : ' + def.label(tc) });
+      b.addEventListener('click', function () {
+        var texte = champs[id].value || proposer(id);
+        var n = Math.max(0, (lireNombre(id, texte) || 0) + sens * PAS[id]);
+        var v = String(Math.round(n * 100) / 100);
+        if (texte.indexOf(',') >= 0) v = v.replace('.', ',');
+        champs[id].value = v;
+        serie[def.reel] = v;
+        majTotaux(); sauver();
+      });
+      return b;
+    }
 
     /* Au clavier du téléphone : « suivant » passe au champ d'à côté, « terminé »
        sur le DERNIER valide la série et referme le clavier. Deux ou trois
@@ -194,6 +303,11 @@
                            'aria-pressed': serie.faite ? 'true' : 'false',
                            'aria-label': 'Valider la série. Appui long : noter le RPE.' });
     ok.appendChild(A.ui.svg(A.ui.CHEMIN_OK));
+    var okTexte = h('span');
+    ok.appendChild(okTexte);
+    function majOk() { okTexte.textContent = serie.faite ? 'Validée' : 'Valider'; }
+    majOk();
+    var videPrevenu = false;
 
     /* Le RPE de la serie s'affiche en pastille sur le ✓ : il ne prend pas de
        colonne, et la ligne reste a cinq champs comme prevu. */
@@ -208,7 +322,7 @@
     }
 
     function ouvrirRpe() {
-      A.ui.feuille('RPE — série ' + (exo.series.indexOf(serie) + 1), [6, 7, 8, 9, 10].map(function (v) {
+      A.ui.feuille('RPE — ' + exo.nom + ', série ' + (exo.series.indexOf(serie) + 1), [6, 7, 8, 9, 10].map(function (v) {
         return { lettre: String(v),
                  nom: ({ 6: 'il restait 4 reps', 7: 'il restait 3 reps', 8: 'il restait 2 reps',
                          9: 'il restait 1 rep', 10: 'rien de plus' })[v],
@@ -223,24 +337,46 @@
     ok.addEventListener('pointerdown', function () {
       longFait = false;
       clearTimeout(minuteurLong);
-      minuteurLong = setTimeout(function () { longFait = true; ouvrirRpe(); }, 550);
+      minuteurLong = setTimeout(function () {
+        longFait = true;
+        /* PENDANT LE REPOS, l'appui long note la serie qu'on vient de FINIR : le
+           pave est deja sur la suivante, qui n'a pas commence. */
+        (!serie.faite && derniere && A.ui.chrono.actif() && !A.ui.chrono.enEffort() ? derniere : ouvrirRpe)();
+      }, 550);
     });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) {
       ok.addEventListener(ev, function () { clearTimeout(minuteurLong); });
     });
     ok.addEventListener('click', function () {
       if (longFait) { longFait = false; return; }   // l'appui long a deja agi
+      /* UN DOUBLE APPUI NE VALIDE PAS LA SUIVANTE : son bouton arrive sous le
+         pouce a l'instant meme, et le second appui inventait une serie. */
+      if (Date.now() - avanceA < 500) return;
+      valider();
+    });
+    function valider() {
       /* UNE FOURCHETTE N'EST PAS UN RESULTAT. « 8-10 » recopie tel quel
          comptait ZERO kilo, et l'ecran disait qu'il manquait une valeur. On
          demande le nombre au lieu de l'inventer. */
-      if (!serie.faite && champs.reps && !serie.repsReel && serie.repsCible
-          && A.m.nombre(serie.repsCible) == null) {
-        A.ui.toast('Prévu : ' + serie.repsCible + '. Tape les reps que tu as faites.');
+      var repsProposees = champs.reps ? proposer('reps') : '';
+      if (!serie.faite && champs.reps && !serie.repsReel && repsProposees
+          && A.m.nombre(repsProposees) == null) {
+        A.ui.toast('Prévu : ' + repsProposees + '. Tape les reps que tu as faites.');
         champs.reps.focus();
+        return;
+      }
+      /* RIEN DU TOUT : la serie serait validee sans rien noter, et « Précédent »
+         n'aurait rien a montrer la fois d'apres. On previent UNE fois. */
+      if (!serie.faite && !videPrevenu && !cols.some(function (id) {
+        return serie[A.m.colonne(id).reel] || proposer(id);
+      })) {
+        videPrevenu = true;
+        A.ui.toast('Rien n’est noté. Appuie encore pour valider quand même.');
         return;
       }
       serie.faite = !serie.faite;
       ok.setAttribute('aria-pressed', serie.faite ? 'true' : 'false');
+      majOk();
       ligne.classList.toggle('faite', serie.faite);
       if (serie.faite) {
         serie.faiteA = new Date().toISOString();
@@ -248,9 +384,10 @@
            dire « fait comme prévu », pas « fait, valeur inconnue ». */
         cols.forEach(function (id) {
           var def = A.m.colonne(id);
-          if (!serie[def.reel] && serie[def.cible]) {
-            serie[def.reel] = serie[def.cible];
-            champs[id].value = serie[def.cible];
+          var p = proposer(id);
+          if (!serie[def.reel] && p) {
+            serie[def.reel] = p;
+            champs[id].value = p;
           }
         });
         var r = exo.series.indexOf(serie) + 1;
@@ -259,12 +396,27 @@
         serie.faiteA = null;
       }
       majTotaux();
-      sauver(true);
-    });
+      A.store.sauver(true);
+      /* ET ON PASSE A LA SUIVANTE : le pouce ne bouge pas. */
+      if (serie.faite) derniere = ouvrirRpe;
+      /* …sauf si on en regarde une autre : elle ne doit pas filer sous le doigt. */
+      if (serie.faite && ici && ici.serie === serie.id) { avanceA = Date.now(); activer(prochaine(), true); }
+    }
+    ligne._valider = valider;
 
+    ligne.appendChild(h('div', { class: 'pave-nom', text: exo.nom
+      + (exo.cote ? ', ' + A.m.nomCote(exo.cote).toLowerCase() : '') }));
     ligne.appendChild(num);
     ligne.appendChild(btPrec);
-    cols.forEach(function (id) { ligne.appendChild(champs[id]); });
+    cols.forEach(function (id) {
+      var def = A.m.colonne(id), texte = def.mode(tc) === 'text';
+      ligne.appendChild(h('div', { class: 'pas' + (texte ? ' texte' : '') },
+        texte ? null : boutonPas(id, -1),
+        h('label', {}, champs[id], id === 'charge' && tc.id === 'kg' ? 'kg'
+          : id === 'duree' ? 'secondes' : def.label(tc).toLowerCase()),
+        texte ? null : boutonPas(id, 1)));
+    });
+    ligne._proposer();
 
     /* ---- LE MINUTEUR DE L'EXERCICE (MB, 28/10) ----
        « Un exo avec juste du temps : je n'ai pas un timer qui fait les
@@ -283,22 +435,20 @@
       var go = h('button', { type: 'button', class: 'serie-go', text: '▶',
                              'aria-label': 'Lancer la durée de cette série' });
       go.addEventListener('click', function () {
-        if (A.ui.chrono.actif()) {
-          A.ui.chrono.arreter();
-          go.setAttribute('aria-pressed', 'false');
-          return;
-        }
-        var saisi = champs.duree ? A.m.secondes(champs.duree.value) : null;
-        var sec = saisi || A.m.secondes(serie.dureeCible);
+        if (go.getAttribute('aria-pressed') === 'true') { A.ui.chrono.arreter(); return; }
+        var sec = champs.duree ? A.m.secondes(champs.duree.value || proposer('duree')) : null;
         if (!sec) {
           A.ui.toast('Note d’abord une durée pour cette série.');
           if (champs.duree) champs.duree.focus();
           return;
         }
-        var r = exo.series.indexOf(serie) + 1;
-        A.ui.chrono.demarrer(sec, exo.nom + ' · ' + sec + ' s');
+        /* PENDANT UN REPOS, LA TENUE LE REMPLACE : il fallait deux appuis,
+           deja en position. Et au bout de la duree, la serie se valide et le
+           repos part — les mains sont prises. */
+        A.ui.chrono.demarrer(sec, exo.nom + ' · ' + sec + ' s', 'effort', { exo: exo.id, serie: serie.id });
         go.setAttribute('aria-pressed', 'true');
       });
+      if (A.ui.chrono.tient(serie.id)) go.setAttribute('aria-pressed', 'true');
       ligne.appendChild(go);
     }
 
@@ -311,17 +461,28 @@
      un exercice
      ------------------------------------------------------------------ */
   function blocExercice(exo) {
-    var bloc = h('div', { class: 'exo' });
+    var bloc = h('div', { class: 'exo exo-seance' });
     var tc = A.m.typeCharge(exo.typeCharge);
 
     var titre = h('h3', { text: exo.nom });
     var jetons = h('span', { class: 'enrobe' });
-    if (exo.aw) jetons.appendChild(h('span', { class: 'jeton', text: 'AW' }));
+    function majJetons() {
+      A.ui.vider(jetons);
+      if (exo.aw) jetons.appendChild(h('span', { class: 'jeton', text: 'AW' }));
+      if (exo.cote) jetons.appendChild(h('span', { class: 'jeton jeton-cote', text: A.m.nomCote(exo.cote) }));
+    }
+    majJetons();
 
     var menu = h('button', { class: 'bt-icone', text: '⋯', 'aria-label': 'Options de ' + exo.nom });
-    var entete = h('div', { class: 'exo-entete' },
-      h('div', {}, h('div', { class: 'exo-titre' }, titre, jetons)), menu);
-    bloc.appendChild(entete);
+    var dit = h('span', { class: 'exo-dit' });
+    var ouvrir = h('button', { type: 'button', class: 'exo-ouvrir' },
+      h('span', { class: 'exo-titre' }, titre, jetons), dit);
+    var points = h('div', { class: 'points' });
+    bloc.appendChild(h('div', { class: 'exo-entete' }, ouvrir, points, menu));
+    ouvrir.addEventListener('click', function () {
+      var s = exo.series.filter(function (x) { return !x.faite; })[0] || exo.series[0];
+      activer({ exo: exo.id, serie: s.id }, true);
+    });
 
     /* La consigne est une instruction d'exécution : elle est rendue visible,
        pas reléguée en petit gris sous le titre. */
@@ -333,7 +494,6 @@
     function majMeta() {
       A.ui.vider(meta);
       meta.appendChild(h('span', { text: 'Repos ' + exo.reposSecondes + ' s' }));
-      if (exo.cote) meta.appendChild(h('span', { class: 'jeton jeton-cote', text: A.m.nomCote(exo.cote) }));
       if (exo.prise) meta.appendChild(h('span', { class: 'jeton', text: 'Prise ' + A.m.nomPrise(exo.prise).toLowerCase() }));
       /* UN EXERCICE EN POIDS DU CORPS DIT LE POIDS DE CE JOUR-LA.
 
@@ -370,33 +530,29 @@
     bloc.appendChild(meta);
 
     var zone = h('div', { class: 'series' });
-    var entete = h('div', { class: 'serie-entete' });
-    function majEntete() {
-      A.ui.vider(entete);
-      var cols = A.m.colonnes(exo);
-      entete.dataset.cols = String(cols.length);
-      entete.appendChild(h('span', { text: 'Série' }));
-      entete.appendChild(h('span', { text: 'Précédent' }));
-      cols.forEach(function (id) {
-        entete.appendChild(h('span', { text: A.m.colonne(id).label(tc) }));
-      });
-      /* LA COLONNE DU ▶, vide dans l'en-tete : sans elle, l'en-tete et les
-         lignes n'ont plus le meme nombre de colonnes et tout glisse d'un
-         cran. */
-      if (A.m.aColonne(exo, 'duree')) {
-        entete.classList.add('a-minuteur');
-        entete.appendChild(h('span'));
-      } else {
-        entete.classList.remove('a-minuteur');
-      }
-      entete.appendChild(h('span'));
-    }
-    majEntete();
-    zone.appendChild(entete);
-
     var liste = h('div');
     exo.series.forEach(function (s) { liste.appendChild(ligneSerie(exo, s, liste)); });
     zone.appendChild(liste);
+
+    /* LES POINTS ET LA PHRASE, relus d'un bloc : aucun champ ici, donc rien a
+       perdre a les refaire. */
+    function maj() {
+      dit.textContent = A.m.resumeCiblesExercice(Object.assign({}, exo, { series: exo.series.map(function (s) {
+        return { repsCible: s.repsReel || s.repsCible, chargeCible: s.chargeReel || s.chargeCible,
+                 dureeCible: s.dureeReel || s.dureeCible };
+      }) }));
+      A.ui.vider(points);
+      exo.series.forEach(function (s, i) {
+        var la = ici && ici.exo === exo.id && ici.serie === s.id;
+        var p = h('button', { type: 'button', class: 'point' + (s.faite ? ' fait' : '') + (la ? ' la' : ''),
+          'aria-label': 'Série ' + (i + 1) + ' de ' + exo.nom + (s.faite ? ', faite : ' + A.m.texteSerie(exo, s) : ', à faire') },
+          h('i'));
+        p.addEventListener('click', function () { activer({ exo: exo.id, serie: s.id }, true); });
+        points.appendChild(p);
+        if (liste.children[i]) liste.children[i]._proposer();
+      });
+    }
+    refs.blocs.push({ exo: exo, bloc: bloc, liste: liste, maj: maj });
 
     var btPlus = h('button', { class: 'bt bt-petit bt-fantome', text: '+ Série' });
     btPlus.addEventListener('click', function () {
@@ -409,7 +565,12 @@
       liste.appendChild(ligneSerie(exo, s, liste));   // UN nœud ajouté
       renumeroter(exo, liste);
       rafraichirPrecedents(exo, liste);
-      majTotaux(); sauver();
+      majTotaux();
+      /* On vient d'en demander une : c'est elle qu'on veut remplir, pas une
+         serie deja faite qu'un + corrigerait par erreur. */
+      var la = exo.series.filter(function (x) { return ici && x.id === ici.serie; })[0];
+      if (!la || la.faite) activer({ exo: exo.id, serie: s.id }, true); else revoir();
+      sauver();
     });
 
     var btMoins = h('button', { class: 'bt bt-petit bt-fantome', text: '− Série' });
@@ -419,7 +580,7 @@
       liste.removeChild(liste.lastChild);             // UN nœud retiré
       renumeroter(exo, liste);
       rafraichirPrecedents(exo, liste);
-      majTotaux(); sauver();
+      majTotaux(); revoir(); sauver();
     });
 
     zone.appendChild(h('div', { class: 'serie-actions' }, btMoins, btPlus));
@@ -436,13 +597,11 @@
         { nom: 'Modifier l’exercice', action: function () {
             A.panneau.editerExercice(exo, {}, function () {
               titre.textContent = exo.nom;
-              A.ui.vider(jetons);
-              if (exo.aw) jetons.appendChild(h('span', { class: 'jeton', text: 'AW' }));
+              majJetons();
               consigne.textContent = exo.consigne || '';
               consigne.style.display = exo.consigne ? '' : 'none';
               tc = A.m.typeCharge(exo.typeCharge);
               majMeta();
-              majEntete();
               /* Changer les colonnes change les champs de chaque ligne : il
                  faut les reconstruire. La règle « on ne re-rend pas une liste
                  qui contient des champs » vise la FRAPPE ; ici l'utilisateur
@@ -452,7 +611,7 @@
               exo.series.forEach(function (s) { liste.appendChild(ligneSerie(exo, s, liste)); });
               renumeroter(exo, liste);
               rafraichirPrecedents(exo, liste);
-              majTotaux(); sauver();
+              majTotaux(); revoir(); sauver();
             });
           } },
         { nom: 'Dupliquer dans la séance', action: function () {
@@ -463,17 +622,17 @@
             seance.exercices.splice(i + 1, 0, copie);
             A.m.renumeroter(seance.exercices);
             refs.exos.insertBefore(blocExercice(copie), bloc.nextSibling);
-            majTotaux(); sauver();
+            ranger(); majTotaux(); revoir(); sauver();
             A.ui.toast('Exercice dupliqué.');
           } },
         i > 0 ? { nom: 'Monter', action: function () {
             if (A.ui.deplacer(seance.exercices, i, -1, refs.exos)) {
-              A.m.renumeroter(seance.exercices); sauver();
+              A.m.renumeroter(seance.exercices); ranger(); sauver();
             }
           } } : null,
         i < seance.exercices.length - 1 ? { nom: 'Descendre', action: function () {
             if (A.ui.deplacer(seance.exercices, i, 1, refs.exos)) {
-              A.m.renumeroter(seance.exercices); sauver();
+              A.m.renumeroter(seance.exercices); ranger(); sauver();
             }
           } } : null,
         { nom: 'Retirer de la séance', classe: 'bt-danger', action: function () {
@@ -483,7 +642,7 @@
                   if (j >= 0) seance.exercices.splice(j, 1);
                   A.m.renumeroter(seance.exercices);
                   if (bloc.parentNode) bloc.parentNode.removeChild(bloc);
-                  majTotaux(); sauver(true);
+                  ranger(); majTotaux(); revoir(); sauver(true);
                   if (!seance.exercices.length) monter(hote, seance.id);
                 } }
             ]);
@@ -494,13 +653,21 @@
     return bloc;
   }
 
+  /* Les blocs suivent l'ordre de la SEANCE, et oublient ce qui en est parti :
+     c'est cet ordre que `prochaine` parcourt. */
+  function ranger() {
+    refs.blocs = seance.exercices.map(function (x) {
+      return refs.blocs.filter(function (b) { return b.exo === x; })[0];
+    }).filter(Boolean);
+  }
+
   /* ------------------------------------------------------------------
      la vue
      ------------------------------------------------------------------ */
   function monter(conteneur, seanceId) {
     hote = conteneur;
     A.ui.vider(hote);
-    refs = null;
+    refs = null; derniere = null;
     A.ui.garderEcranAllume(etat().reglages.ecranAllume !== false);
     /* Un repos lance avant une fermeture de l'app doit se retrouver au retour. */
     A.ui.chrono.reprendre();
@@ -512,13 +679,8 @@
     }
     if (!seance) { accueil(conteneur); return; }
 
-    /* bandeau de provenance */
-    var sousTitre = A.m.jourSemaine(seance.date) + ' ' + A.m.dateCourte(seance.date)
-                  + (seance.programmeNom ? ' · ' + seance.programmeNom : ' · séance libre');
-    hote.appendChild(h('div', { class: 'item-resume', style: 'margin:-4px 2px 10px', text: sousTitre }));
-
     /* totaux */
-    refs = {};
+    refs = { blocs: [], avance: h('i') };
     refs.nbSeries = h('dd', { class: 'chiffre', text: '0 / 0' });
     refs.tonnage = h('dd', { class: 'chiffre', text: '0' });
     refs.tonnageAw = h('dd', { class: 'chiffre', text: '0' });
@@ -528,12 +690,13 @@
     refs.tonnagePdc = h('dd', { class: 'chiffre', text: '0' });
     refs.casePdc = h('div', { class: 'pdc', hidden: true },
       h('dt', { text: 'au poids du corps' }), refs.tonnagePdc);
-    refs.totaux = h('dl', { class: 'totaux' },
+    refs.totaux = h('dl', { class: 'totaux serres' },
       h('div', {}, h('dt', { text: 'Séries faites' }), refs.nbSeries),
       h('div', {}, h('dt', { text: 'Volume' }), refs.tonnage),
       h('div', { class: 'aw' }, refs.etiquetteAw, refs.tonnageAw),
       refs.casePdc);
     hote.appendChild(refs.totaux);
+    hote.appendChild(h('div', { class: 'avance' }, refs.avance));
     hote.appendChild(refs.exclus);
     hote.appendChild(refs.reps);
 
@@ -558,7 +721,7 @@
         A.m.renumeroter(seance.exercices);
         if (seance.exercices.length === 1) A.ui.vider(refs.exos);
         refs.exos.appendChild(blocExercice(vraiNeuf));
-        majTotaux(); sauver(true);
+        majTotaux(); revoir(); sauver(true);
       });
     });
     hote.appendChild(btAjout);
@@ -606,6 +769,15 @@
 
     carte.appendChild(corps);
     hote.appendChild(carte);
+    /* LE PAVE S'EFFACE pendant qu'on ecrit ailleurs : avec le clavier ouvert, il
+       ne resterait pas une ligne de note a lire. Il revient avec un retard, sinon
+       il se poserait sous le doigt qui vise « Terminer ». */
+    var minuteurPave = null;
+    carte.addEventListener('focusin', function () { clearTimeout(minuteurPave); document.body.classList.add('saisie-ailleurs'); });
+    carte.addEventListener('focusout', function () {
+      clearTimeout(minuteurPave);
+      minuteurPave = setTimeout(function () { document.body.classList.remove('saisie-ailleurs'); }, 350);
+    });
 
     var btFin = h('button', { class: 'bt bt-large bt-primaire', text: 'Terminer la séance' });
     btFin.addEventListener('click', function () {
@@ -634,8 +806,11 @@
         A.app.aller('seance');
       });
     hote.appendChild(btJeter);
+    hote.appendChild(h('div', { class: 'pave-cale' }));
+    document.body.classList.remove('saisie-ailleurs');
 
     majTotaux();
+    revoir();
   }
 
   /* FINIR UNE SEANCE, d'ou qu'on vienne : le bouton du bas, ou la question
@@ -836,7 +1011,16 @@
   A.vues = A.vues || {};
   A.vues.seance = { rendre: rendre, lancer: lancer, monter: monter, reprendre: reprendre,
                     titre: function () {
-                      var e = etat();
-                      return e.seanceEnCoursId ? 'Séance en cours' : 'Séance';
+                      var s = affichee();
+                      return s ? s.programmeNom || 'Séance libre' : 'Séance';
+                    },
+                    sous: function () {
+                      var s = affichee();
+                      return s ? A.m.jourSemaine(s.date) + ' ' + A.m.dateCourte(s.date) : '';
                     } };
+
+  function affichee() {
+    var e = etat();
+    return e.seances.filter(function (x) { return x.id === e.seanceEnCoursId; })[0];
+  }
 })(window.App || (window.App = {}));

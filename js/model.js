@@ -6171,6 +6171,37 @@
              cote: t.cote, autreCote: t.cote && t.cote !== voulu ? t.cote : null };
   }
 
+  /* CE QU'ON PROPOSE pour une serie pas encore remplie. Rien n'est ecrit : ca
+     s'affiche, et le ✓ le prend.
+
+     La cible d'abord. Mais si la serie d'avant avait LA MEME cible et qu'on y
+     a mis une autre charge, c'est cette charge-la qu'on propose : passer de 60
+     a 62,5 obligeait a retaper 62,5 a chaque serie, et l'oublier enregistrait
+     60 — faux, mais credible. Une pyramide (20, 22, 24) a des cibles
+     differentes : elle n'est donc jamais deformee.
+
+     Sans cible, la derniere fois ; jamais celle de l'autre bras. La charge ne
+     suit alors que si la derniere fois avait LA MEME aux deux series et qu'on
+     s'en est ecarte : 20, 22, 24 sans cible reste 20, 22, 24. `avant(i)` rend le
+     precedent de la serie i. */
+  function valeurProposee(exo, index, champ, prec, avant) {
+    var s = (exo.series || [])[index];
+    if (!s) return '';
+    function lu(x, k) { return String(x[k] == null ? '' : x[k]).trim(); }
+    var cible = lu(s, champ + 'Cible');
+    function dernier(p) { return p && !p.autreCote ? String(p[champ] || '') : ''; }
+    if (champ === 'charge') {
+      for (var i = index - 1; i >= 0; i--) {
+        var p = exo.series[i];
+        if (p.type !== s.type || !lu(p, 'chargeReel')) continue;
+        if (lu(p, 'chargeCible') !== cible) break;
+        if (cible || !dernier(prec) || dernier(avant && avant(i)) === dernier(prec)) return lu(p, 'chargeReel');
+        break;
+      }
+    }
+    return cible || dernier(prec);
+  }
+
   /* « 20 × 12 », « 45 s », « 20 × 12 · 45 s » : on ne montre que ce qui a ete
      saisi. Le bouton est etroit — coller une duree a un couple charge/reps le
      fait deborder — mais il vaut mieux une ligne dense qu'une valeur cachee. */
@@ -7675,7 +7706,7 @@
     texteTempsSousTension: texteTempsSousTension,
     seancesMuscuTriees: seancesMuscuTriees, toutesSeancesTriees: toutesSeancesTriees,
     dernierePerf: dernierePerf, texteDernierePerf: texteDernierePerf,
-    seanceOubliee: seanceOubliee, seanceIntacte: seanceIntacte,
+    seanceOubliee: seanceOubliee, seanceIntacte: seanceIntacte, valeurProposee: valeurProposee,
     derniereSollicitation: derniereSollicitation, zoneDelai: zoneDelai,
     fenetreAvant: fenetreAvant, episodesDouleur: episodesDouleur,
     volumeParSemaine: volumeParSemaine, repartitionForces: repartitionForces,

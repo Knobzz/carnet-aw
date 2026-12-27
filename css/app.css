@@ -6,89 +6,49 @@
    Aucune des deux ne décore.
    ============================================================ */
 
+/* « NET », ET SOMBRE SEULEMENT — choix de MB du 27/12/2026 : « on a qu'un
+   mode, le sombre stp ». La palette vit donc UNE fois : elle etait ecrite deux
+   fois a l'identique, plus sept exceptions, et chacune pouvait mentir seule.
+   Contrastes mesures sur `--fond-2` : texte-2 9,6 · texte-3 6,9 · bleu 9,6. */
 :root {
-  --fond:        #eef1f3;
-  --fond-2:      #ffffff;
-  --fond-3:      #e3e8ec;
-  --fond-creux:  #dfe5ea;
-  --trait:       #c9d3da;
-  --trait-fort:  #a9b7c1;
-  --texte:       #16202b;
-  --texte-2:     #5d6a78;
-  --texte-3:     #8795a2;
+  --fond:        #000000;
+  --fond-2:      #101114;
+  --fond-3:      #212329;
+  --trait:       #363940;
+  --trait-fort:  #6b707b;
+  --texte:       #ffffff;
+  --texte-2:     #b6b8c0;
+  --texte-3:     #a0a3ad;
 
-  --bleu:        #2b5d8a;
-  --bleu-vif:    #37719f;
-  --bleu-doux:   #dbe8f3;
+  --bleu:        #9db4ff;
+  --bleu-vif:    #b8c8ff;
+  --bleu-doux:   #1c2547;
+  --sur-bleu:    #0a1030;
 
-  --laiton:      #9a6c14;
-  --laiton-vif:  #b8841f;
-  --laiton-doux: #f5e9cd;
+  --laiton:      #e8b85f;
+  --laiton-doux: #3b2e13;
+  --sur-laiton:  #241a06;
 
-  --tendon:      #a53720;
-  --tendon-doux: #f8ddd6;
+  --tendon:      #f29a83;
+  --tendon-doux: #46231a;
+  --sur-tendon:  #2a100b;
 
-  --r:   10px;
-  --r-s: 6px;
+  /* La charge par region : LE PLUS TRAVAILLE EST LE PLUS VIF. L'echelle
+     d'avant finissait sur un rouge fonce, qui disparaissait sur le noir.
+     Memes valeurs que PALIERS_REGION (vue-suivi.js) : epreuve-seance-pouce les compare. */
+  --chaleur-1: #704b22;
+  --chaleur-2: #93602f;
+  --chaleur-3: #c9742f;
+  --chaleur-4: #f0703a;
+  --chaleur-5: #ff4238;
+
+  --r:   12px;
+  --r-s: 9px;
   --tap: 44px;
-  --barre: 54px;   /* hauteur reelle de la barre d'onglets */
+  --barre: 58px;   /* hauteur reelle de la barre d'onglets */
+  --pave: 0px;     /* hauteur du pave de saisie, mesuree par vue-seance.js */
+  --chrono: 0px;   /* hauteur du bandeau de repos, mesuree par ui.js */
 
-  --ombre: 0 1px 2px rgba(22, 32, 43, .07), 0 2px 10px rgba(22, 32, 43, .05);
-
-  color-scheme: light;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="clair"]) {
-    --fond:        #141c25;
-    --fond-2:      #1c2733;
-    --fond-3:      #24323f;
-    --fond-creux:  #111921;
-    --trait:       #32424f;
-    --trait-fort:  #49596a;
-    --texte:       #e6edf3;
-    --texte-2:     #96a4b2;
-    --texte-3:     #74828f;
-
-    --bleu:        #6fa8d8;
-    --bleu-vif:    #8bbce6;
-    --bleu-doux:   #1e3448;
-
-    --laiton:      #d9a445;
-    --laiton-vif:  #e8b85f;
-    --laiton-doux: #3a2e15;
-
-    --tendon:      #e38068;
-    --tendon-doux: #3d1f18;
-
-    --ombre: 0 1px 2px rgba(0, 0, 0, .3);
-    color-scheme: dark;
-  }
-}
-
-:root[data-theme="sombre"] {
-  --fond:        #141c25;
-  --fond-2:      #1c2733;
-  --fond-3:      #24323f;
-  --fond-creux:  #111921;
-  --trait:       #32424f;
-  --trait-fort:  #49596a;
-  --texte:       #e6edf3;
-  --texte-2:     #96a4b2;
-  --texte-3:     #74828f;
-
-  --bleu:        #6fa8d8;
-  --bleu-vif:    #8bbce6;
-  --bleu-doux:   #1e3448;
-
-  --laiton:      #d9a445;
-  --laiton-vif:  #e8b85f;
-  --laiton-doux: #3a2e15;
-
-  --tendon:      #e38068;
-  --tendon-doux: #3d1f18;
-
-  --ombre: 0 1px 2px rgba(0, 0, 0, .3);
   color-scheme: dark;
 }
 
@@ -164,7 +124,7 @@ a { color: var(--bleu); }
   min-height: var(--tap);
 }
 .entete h1 { flex: 1; min-width: 0; }
-.entete .sous { color: var(--texte-2); font-size: .8rem; font-weight: 400; display: block; }
+.entete .sous { color: var(--texte-2); font-size: .82rem; font-weight: 400; display: block; }
 
 .vue { display: none; }
 .vue.active { display: block; }
@@ -195,8 +155,8 @@ a { color: var(--bleu); }
   background: none;
   color: var(--texte-3);
   font: inherit;
-  font-size: .66rem;
-  min-height: var(--tap);
+  font-size: .82rem;
+  height: var(--barre);
   padding: 7px 2px 6px;
   display: flex;
   flex-direction: column;
@@ -246,7 +206,7 @@ a { color: var(--bleu); }
 /* L'unite d'un champ chiffre, collee a lui. `flex: 0 0 auto` parce que
    `.champ` fait 100 % de large : sans ca, le mot se comprime avant le
    champ et « min » passe a la ligne. */
-.unite { flex: 0 0 auto; font-size: .8rem; color: var(--texte-2); }
+.unite { flex: 0 0 auto; font-size: .82rem; color: var(--texte-2); }
 .rangee > .pousse { margin-left: auto; }
 .pile { display: flex; flex-direction: column; gap: 8px; }
 .enrobe { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -274,11 +234,7 @@ a { color: var(--bleu); }
 .bt:active { transform: translateY(1px); }
 .bt[disabled] { opacity: .45; cursor: default; transform: none; }
 
-.bt-primaire { background: var(--bleu); border-color: var(--bleu); color: #fff; }
-:root[data-theme="sombre"] .bt-primaire,
-.bt-primaire { color: #fff; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="clair"]) .bt-primaire { color: #0d1620; } }
-:root[data-theme="sombre"] .bt-primaire { color: #0d1620; }
+.bt-primaire { background: var(--bleu); border-color: var(--bleu); color: var(--sur-bleu); font-weight: 700; }
 
 .bt-large { width: 100%; }
 /* Meme les boutons secondaires tiennent la cible de 44 px : ils se touchent
@@ -293,9 +249,7 @@ a { color: var(--bleu); }
 
 .bt-fantome { background: none; border-color: transparent; color: var(--bleu); }
 .bt-danger { color: var(--tendon); border-color: var(--tendon); background: none; }
-.bt-danger.arme { background: var(--tendon); border-color: var(--tendon); color: #fff; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="clair"]) .bt-danger.arme { color: #2a100b; } }
-:root[data-theme="sombre"] .bt-danger.arme { color: #2a100b; }
+.bt-danger.arme { background: var(--tendon); border-color: var(--tendon); color: var(--sur-tendon); }
 
 .bt-icone {
   min-width: var(--tap);
@@ -310,7 +264,7 @@ a { color: var(--bleu); }
 
 /* ---------- champs ---------- */
 
-label { display: block; font-size: .78rem; color: var(--texte-2); margin-bottom: 4px; font-weight: 550; }
+label { display: block; font-size: .82rem; color: var(--texte-2); margin-bottom: 4px; font-weight: 550; }
 
 .champ {
   width: 100%;
@@ -357,7 +311,7 @@ select.champ { appearance: none; background-image: none; }
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: .68rem;
+  font-size: .82rem;
   font-weight: 650;
   padding: 2px 7px;
   border-radius: 4px;
@@ -374,17 +328,40 @@ select.champ { appearance: none; background-image: none; }
    L'EXERCICE ET SES SÉRIES — le cœur
    ============================================================ */
 
+/* UN EXERCICE EST UNE LIGNE, et celui en cours s'ouvre. Choix de MB du
+   27/12 (« A3, au pouce ») : la liste en haut, la serie du moment en bas. */
+/* `.exo` sert AUSSI l'editeur de programme et le detail du Journal : la, rien
+   ne se replie. Repliees partout, ces regles y cachaient « + Série ». */
 .exo { background: var(--fond-2); border: 1px solid var(--trait); border-radius: var(--r); margin-bottom: 10px; }
-
-.exo-entete {
-  display: grid;
-  grid-template-columns: 1fr var(--tap);
-  align-items: start;
-  gap: 2px;
-  padding: 10px 4px 8px 12px;
-}
+.exo-entete { display: grid; grid-template-columns: minmax(0, 1fr) var(--tap); align-items: start; gap: 2px;
+              padding: 10px 4px 8px 12px; }
+.exo-seance { background: none; border: 0; border-top: 1px solid var(--trait); border-radius: 0; margin: 0; }
+.exo-seance.ouvert { background: var(--fond-2); margin: 0 -12px; padding: 0 12px;
+              box-shadow: inset 4px 0 var(--bleu); }
+.exo-seance > .exo-entete { grid-template-columns: minmax(0, 1fr) auto var(--tap);
+              align-items: center; gap: 4px; min-height: 60px; padding: 0; }
+.exo-ouvrir { appearance: none; border: 0; background: none; color: inherit; font: inherit;
+              text-align: left; padding: 8px 0; min-height: 56px; cursor: pointer; }
 .exo-titre { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-.exo-titre h3 { font-size: 1rem; }
+.exo-titre h3 { font-size: 1.05rem; overflow-wrap: anywhere; }
+.exo-dit { display: block; font-size: .86rem; color: var(--texte-2); font-variant-numeric: tabular-nums; }
+.exo-seance:not(.ouvert) .consigne, .exo-seance:not(.ouvert) .exo-meta, .exo-seance:not(.ouvert) .serie-actions { display: none; }
+
+/* UN POINT PAR SERIE : creux a faire, plein fait, cercle bleu en cours. La
+   cible fait 44 px, le dessin 18 : elles se chevauchent sans se disputer. */
+.points { display: flex; flex-wrap: wrap; justify-content: flex-end; max-width: 148px; }
+.point { appearance: none; border: 0; background: none; width: 26px; height: var(--tap); padding: 0;
+         display: grid; place-items: center; cursor: pointer; touch-action: manipulation; }
+.point i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--trait-fort); }
+.point.fait i { background: var(--laiton); border-color: var(--laiton); }
+.point.la i { border: 5px solid var(--bleu); }
+.point.fait.la i { background: var(--laiton); border-width: 3px; }
+
+.avance { height: 7px; border-radius: 4px; background: var(--fond-3); overflow: hidden; margin: 0 0 12px; }
+.avance i { display: block; height: 100%; background: var(--laiton); }
+.totaux.serres { border: 0; background: none; gap: 0 14px; margin-bottom: 8px; border-radius: 0; }
+.totaux.serres div { background: none; padding: 0; text-align: left; }
+.totaux.serres dd { font-size: 1.05rem; }
 
 /* La consigne est une instruction d'exécution, pas un commentaire :
    fond laiton pâle, bord gauche épais, jamais en italique grisée. */
@@ -406,7 +383,7 @@ select.champ { appearance: none; background-image: none; }
   flex-wrap: wrap;
   padding: 0 12px 8px;
   color: var(--texte-2);
-  font-size: .76rem;
+  font-size: .82rem;
 }
 
 /* --- la grille de séries --- */
@@ -440,7 +417,7 @@ select.champ { appearance: none; background-image: none; }
 .dico-variantes { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 2px 4px; }
 .dico-variante { background: var(--fond); border: 1px solid var(--trait);
                  border-radius: 999px; color: var(--texte); font: inherit;
-                 font-size: .8rem; padding: 4px 11px; cursor: pointer; }
+                 font-size: .82rem; padding: 4px 11px; cursor: pointer; }
 .dico-variante:hover { border-color: var(--laiton); }
 .dico-variante[aria-pressed="true"] { background: var(--laiton);
                  border-color: var(--laiton); color: var(--fond);
@@ -449,151 +426,74 @@ select.champ { appearance: none; background-image: none; }
 .dico-mvt { padding: 8px 0; border-top: 1px solid var(--trait); }
 .dico-mvt:first-child { padding-top: 0; border-top: 0; }
 
-.serie-entete,
-.serie {
+/* ---------- LE PAVE : LA SERIE EN COURS, SOUS LE POUCE ----------
+
+   C'est la LIGNE de la serie elle-meme qui descend ici, pas une copie : son
+   clavier, son type, son RPE, son precedent et son ▶ restent les siens. Les
+   autres lignes existent toujours, repliees derriere leurs points. */
+.serie { display: none; }
+.serie.active {
   display: grid;
-  grid-template-columns: 2.3rem minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) var(--tap);
-  align-items: center;
-  gap: 5px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  position: fixed;
+  z-index: 35;
+  left: 0; right: 0;
+  bottom: calc(var(--barre) + env(safe-area-inset-bottom) + var(--chrono));
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 10px 14px 12px;
+  background: var(--fond-2);
+  border-top: 2px solid var(--bleu);
 }
-.serie-entete[data-cols="1"],
-.serie[data-cols="1"] {
-  grid-template-columns: 2.3rem minmax(0, 1fr) minmax(0, 1fr) var(--tap);
-}
-/* TROIS colonnes de saisie ne tiennent pas sur une ligne avec PRECEDENT : a
-   320 px, les quatre colonnes souples se partagent ~166 px et le plus petit
-   champ tombe a 37 px — mesure du banc d'interface. On ne retrecit donc pas :
-   la ligne passe sur deux rangs. PRECEDENT prend le rang du haut sur toute la
-   largeur — ce qui lui va, car avec trois colonnes son texte est le plus long
-   (« 20 × 10 · 30 s ») — et les trois champs occupent celui du bas, a ~57 px
-   chacun. Le numero et le ✓ enjambent les deux rangs, aux extremites.
-
-   C'est plus haut, et c'est le prix d'un troisieme champ lisible. Les
-   exercices a une ou deux colonnes, eux, gardent une seule ligne. */
-.serie-entete[data-cols="3"],
-.serie[data-cols="3"] {
-  grid-template-columns: 2.3rem minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) var(--tap);
-  grid-template-areas:
-    "num prec prec prec ok"
-    "num c1   c2   c3   ok";
-  gap: 4px;
-}
-.serie-entete[data-cols="3"] > :nth-child(1),
-.serie[data-cols="3"] > :nth-child(1) { grid-area: num; }
-.serie-entete[data-cols="3"] > :nth-child(2),
-.serie[data-cols="3"] > :nth-child(2) { grid-area: prec; }
-.serie-entete[data-cols="3"] > :nth-child(3),
-.serie[data-cols="3"] > :nth-child(3) { grid-area: c1; }
-.serie-entete[data-cols="3"] > :nth-child(4),
-.serie[data-cols="3"] > :nth-child(4) { grid-area: c2; }
-.serie-entete[data-cols="3"] > :nth-child(5),
-.serie[data-cols="3"] > :nth-child(5) { grid-area: c3; }
-.serie-entete[data-cols="3"] > :nth-child(6),
-.serie[data-cols="3"] > :nth-child(6) { grid-area: ok; }
-/* ---- LE DEPART D'UN EXERCICE EN DUREE (MB, 28/10) ----
-   Une SIXIEME colonne, large comme une cible tactile, et seulement sur les
-   exercices qui ont la colonne « Sec » : les autres gardent exactement la
-   grille d'avant.
-
-   LE PRIX A ETE MESURE AVANT DE L'ECRIRE, sur la page de simulation et au
-   pire cas — trois colonnes de saisie, charge + reps + duree, celui qui
-   passe deja sur deux rangs. Le plus petit champ descend de 62 px a 46 px.
-   Le banc en exige 40 : ca tient. Je le croyais impossible ; la mesure a
-   dit le contraire. */
-.serie.a-minuteur {
-  grid-template-columns: 2.3rem minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)
-                         var(--tap) var(--tap);
-}
-.serie-entete.a-minuteur[data-cols="1"],
-.serie.a-minuteur[data-cols="1"] {
-  grid-template-columns: 2.3rem minmax(0, 1fr) minmax(0, 1fr)
-                         var(--tap) var(--tap);
-}
-.serie-entete.a-minuteur[data-cols="2"],
-.serie.a-minuteur[data-cols="2"] {
-  grid-template-columns: 2.3rem minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)
-                         var(--tap) var(--tap);
-}
-/* A TROIS COLONNES, LE ▶ NE COUTE RIEN EN LARGEUR : la ligne est deja sur
-   DEUX rangs, et la colonne de droite porte le ▶ au-dessus du ✓. Garder six
-   colonnes ici faisait tomber le plus petit champ a 36 px — sous le
-   plancher de 40. C'est le banc qui l'a dit : ma page de simulation
-   annoncait 46 px, parce qu'elle mesurait un decor fabrique et non la vraie
-   ligne. */
-.serie-entete.a-minuteur[data-cols="3"],
-.serie.a-minuteur[data-cols="3"] {
-  grid-template-columns: 2.3rem minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)
-                         var(--tap);
-  grid-template-areas:
-    "num prec prec prec go"
-    "num c1   c2   c3   ok";
-}
-/* Le ▶ s'intercale AVANT le ✓ : a trois colonnes, les zones nommees de la
-   regle d'origine visaient le 6e enfant pour le ✓, qui est desormais le
-   7e. Sans ces deux lignes, le ✓ se retrouverait a la place du ▶. */
-.serie-entete.a-minuteur[data-cols="3"] > :nth-child(6),
-.serie.a-minuteur[data-cols="3"] > :nth-child(6) { grid-area: go; }
-.serie-entete.a-minuteur[data-cols="3"] > :nth-child(7),
-.serie.a-minuteur[data-cols="3"] > :nth-child(7) { grid-area: ok; }
+body.saisie-ailleurs .serie.active, body.saisie-ailleurs .chrono, body.saisie-ailleurs .onglets { display: none; }
+.pave-cale { height: var(--pave); }
+.pave-nom { grid-column: 1 / -1; font-weight: 700; font-size: 1.05rem; margin-bottom: -6px;
+            overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.serie > .serie-num { grid-column: span 3; }
+.serie > .serie-prec { grid-column: span 3; }
+.pas { display: grid; grid-template-columns: var(--tap) minmax(0, 1fr) var(--tap); align-items: center; grid-column: span 3; }
+.serie[data-cols="1"] > .pas { grid-column: 1 / -1; }
+.pas.texte { grid-template-columns: minmax(0, 1fr); }
+.pas > button { appearance: none; border: 0; border-radius: 12px; background: var(--fond-3); color: var(--texte);
+                font: inherit; font-size: 1.6rem; font-weight: 600; height: 58px; cursor: pointer; touch-action: manipulation; }
+.pas > label { margin: 0; text-align: center; font-weight: 400; font-size: .86rem; }
+/* TROIS COLONNES : − et + passent SOUS le chiffre, sinon il tombe a 14 px
+   de large sur un telephone de 320. */
+.serie[data-cols="3"] > .pas { grid-column: span 2; grid-template-columns: 1fr 1fr; gap: 4px; }
+.serie[data-cols="3"] > .pas > label { grid-column: 1 / -1; grid-row: 1; }
+.serie[data-cols="3"] > .pas > button { height: var(--tap); grid-row: 2; }
 
 .serie-go {
-  min-height: var(--tap);
-  border-radius: var(--r-s);
+  grid-column: span 2;
+  min-height: 56px;
+  border-radius: 12px;
   border: 1px solid var(--bleu);
   background: var(--bleu-doux);
   color: var(--bleu);
   font: inherit;
-  font-weight: 650;
+  font-weight: 700;
   cursor: pointer;
 }
-.serie-go[aria-pressed="true"] { background: var(--bleu); color: #fff; }
-
-/* L'en-tete n'a rien a dire sur le rang du haut : « Précédent » suffit. */
-.serie-entete[data-cols="3"] { row-gap: 2px; }
-
-.serie-entete {
-  padding: 4px 6px 5px;
-  font-size: .62rem;
-  font-weight: 700;
-  letter-spacing: .055em;
-  color: var(--texte-3);
-  text-transform: uppercase;
-}
-.serie-entete span { text-align: center; }
-.serie-entete span:first-child { text-align: left; padding-left: 2px; }
-
-.serie {
-  position: relative;
-  padding: 3px 6px 3px 6px;
-  border-radius: var(--r-s);
-}
-/* Le bord gauche encode l'état : rien = à faire, laiton = fait. */
-.serie::before {
-  content: "";
-  position: absolute;
-  left: 0; top: 4px; bottom: 4px;
-  width: 3px;
-  border-radius: 2px;
-  background: transparent;
-}
-.serie.faite { background: var(--laiton-doux); }
-.serie.faite::before { background: var(--laiton); }
+.serie-go[aria-pressed="true"] { background: var(--bleu); color: var(--sur-bleu); }
 
 /* 1. numéro / type — appui pour changer le type */
 .serie-num {
   appearance: none;
   font: inherit;
-  font-weight: 700;
-  font-size: .92rem;
+  font-size: .95rem;
   min-height: var(--tap);
-  width: 100%;
   border: 0;
   background: none;
   color: var(--texte-2);
   cursor: pointer;
-  border-radius: var(--r-s);
+  padding: 0;
   touch-action: manipulation;
 }
+.serie > .serie-num { text-align: left; }
+.plan-ligne > .serie-num { font-weight: 700; }
+.serie > .serie-num::before { content: "Série "; }
+.serie > .serie-num::after { content: " ▾"; }
 .serie-num[data-type="echauffement"] { color: var(--bleu); }
 .serie-num[data-type="degressive"]   { color: var(--laiton); }
 .serie-num[data-type="echec"]        { color: var(--tendon); }
@@ -602,23 +502,23 @@ select.champ { appearance: none; background-image: none; }
 .serie-prec {
   appearance: none;
   font: inherit;
-  font-size: .84rem;
+  font-size: .95rem;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   min-height: var(--tap);
-  width: 100%;
   border: 0;
-  border-radius: var(--r-s);
   background: none;
   color: var(--texte-3);
   cursor: pointer;
-  text-align: center;
-  padding: 0 2px;
+  text-align: right;
+  padding: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   touch-action: manipulation;
 }
-.serie-prec:not([data-vide])    { color: var(--texte-2); }
+.serie-prec::before { content: "Précédent "; font-weight: 400; color: var(--texte-2); }
+.serie-prec:not([data-vide])    { color: var(--texte); }
 .serie-prec:not([data-vide]):active { background: var(--bleu-doux); color: var(--bleu); }
 .serie-prec[data-vide] { cursor: default; }
 
@@ -638,8 +538,15 @@ select.champ { appearance: none; background-image: none; }
 }
 .serie-saisie::placeholder { color: var(--texte-3); font-weight: 400; }
 .serie-saisie:focus { background: var(--fond-2); border-color: var(--bleu); }
-.serie.faite .serie-saisie { background: transparent; border-color: transparent; }
-.serie.faite .serie-saisie:focus { background: var(--fond-2); border-color: var(--bleu); }
+/* Dans le pave, le chiffre EST l'information : grand, et sans cadre. La valeur
+   proposee est attenuee, la valeur ecrite est blanche. */
+.pas .serie-saisie { font-size: 2.6rem; font-weight: 700; letter-spacing: -.03em; line-height: 1; min-height: 52px;
+                     background: none; border-color: transparent; padding: 0; }
+.pas .serie-saisie::placeholder { color: var(--texte-2); font-weight: 700; }
+.pas .serie-saisie.vide::placeholder { font-size: 1.1rem; font-weight: 400; letter-spacing: 0; }
+.pas.texte .serie-saisie { font-size: 1.5rem; letter-spacing: 0; }
+.serie[data-cols="3"] .serie-saisie { font-size: 1.9rem; min-height: var(--tap); }
+.serie.faite .serie-saisie { color: var(--laiton); }
 
 /* 5. le ✓ */
 .serie-ok {
@@ -661,22 +568,27 @@ select.champ { appearance: none; background-image: none; }
 .serie.faite .serie-ok,
 .recup-exo.faite > .recup-ligne .serie-ok,
 .recup-seance.faite > .recup-seance-tete .serie-ok {
-  background: var(--laiton); border-color: var(--laiton); color: #fff;
+  background: var(--laiton); border-color: var(--laiton); color: var(--sur-laiton);
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="clair"]) .serie.faite .serie-ok,
-  :root:not([data-theme="clair"]) .recup-exo.faite > .recup-ligne .serie-ok,
-  :root:not([data-theme="clair"]) .recup-seance.faite > .recup-seance-tete .serie-ok { color: #241a06; }
-}
-:root[data-theme="sombre"] .serie.faite .serie-ok,
-:root[data-theme="sombre"] .recup-exo.faite > .recup-ligne .serie-ok,
-:root[data-theme="sombre"] .recup-seance.faite > .recup-seance-tete .serie-ok { color: #241a06; }
+
+.serie > .serie-ok { grid-column: 1 / -1; width: 100%; height: 56px; display: flex; gap: 8px; align-items: center; justify-content: center;
+                     border-radius: 12px; background: var(--bleu); border-color: var(--bleu); color: var(--sur-bleu);
+                     font: inherit; font-size: 1.12rem; font-weight: 700; }
+.serie.a-minuteur > .serie-ok { grid-column: span 4; }
+.serie > .serie-rpe { top: auto; right: 20px; bottom: 58px; color: var(--sur-bleu); }
 
 .serie-actions {
   display: flex;
   gap: 4px;
   padding: 2px 6px 0;
-  justify-content: flex-end;
+  justify-content: space-between;
+}
+
+@media (max-height: 700px) {
+  .serie.active { gap: 4px 8px; padding: 6px 14px 8px; }
+  .pas > button { height: 48px; }
+  .pas .serie-saisie { font-size: 2.1rem; min-height: 44px; }
+  .serie > .serie-ok, .serie-go { height: 48px; min-height: 48px; }
 }
 
 /* choix du type de série, en surcouche */
@@ -741,7 +653,7 @@ select.champ { appearance: none; background-image: none; }
   margin-bottom: 10px;
 }
 .totaux div { background: var(--fond-2); padding: 9px 8px; text-align: center; }
-.totaux dt { font-size: .66rem; letter-spacing: .04em; color: var(--texte-3); text-transform: uppercase; margin: 0 0 2px; }
+.totaux dt { font-size: .82rem; letter-spacing: .04em; color: var(--texte-3); margin: 0 0 2px; }
 .totaux dd { margin: 0; font-size: 1.12rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .totaux .aw dd { color: var(--laiton); }
 /* QUATRE CASES : 2x2, pas quatre de front. A 320 px, quatre colonnes font
@@ -750,7 +662,7 @@ select.champ { appearance: none; background-image: none; }
    quatrieme chiffre existe. */
 .totaux.a-quatre { grid-template-columns: repeat(2, 1fr); }
 .totaux .pdc dd { color: var(--texte-2); }
-.note-exclus { font-size: .74rem; color: var(--texte-2); margin: -6px 0 10px; padding: 0 2px; }
+.note-exclus { font-size: .82rem; color: var(--texte-2); margin: -6px 0 10px; padding: 0 2px; }
 .note-exclus:empty { display: none; margin: 0; }
 
 /* ---------- chronomètre de repos ---------- */
@@ -770,7 +682,7 @@ select.champ { appearance: none; background-image: none; }
 .chrono {
   position: fixed;
   left: 0; right: 0;
-  bottom: calc(var(--barre) + 10px + env(safe-area-inset-bottom));
+  bottom: calc(var(--barre) + env(safe-area-inset-bottom));
   z-index: 40;
   transform: translateY(calc(100% + var(--barre) + 20px + env(safe-area-inset-bottom)));
   transition: transform .26s cubic-bezier(.2, .9, .3, 1), visibility 0s linear .26s;
@@ -792,15 +704,18 @@ body.chrono-ouvert .app { padding-bottom: calc(var(--barre) + 104px + env(safe-a
 @media (prefers-reduced-motion: reduce) { .chrono, .chrono.visible { transition: none; } }
 
 .chrono-corps {
-  max-width: 536px;
-  margin: 0 12px;
-  background: var(--fond-2);
-  border: 1px solid var(--laiton);
-  border-radius: var(--r);
-  box-shadow: 0 6px 26px rgba(0, 0, 0, .22);
-  overflow: hidden;
+  max-width: 560px;
+  margin: 0 auto;
+  background: var(--laiton-doux);
+  color: var(--laiton);
 }
-@media (min-width: 560px) { .chrono-corps { margin: 0 auto; } }
+.chrono .bt { color: var(--laiton); border-color: transparent; background: none; font-weight: 700; padding: 0 8px; min-width: var(--tap); }
+/* PENDANT UNE TENUE, ni −30 ni +30 : ils changeaient la duree courue, et la
+   serie gardait la duree prevue. Repos fini : il n'y a plus rien a oter. */
+.chrono.effort .chrono-moins, .chrono.effort .chrono-plus, .chrono.fini .chrono-moins { visibility: hidden; }
+/* LE REPOS FINI RESTE LA, et compte ce qui depasse. */
+.chrono.fini .chrono-corps { background: var(--bleu); color: var(--sur-bleu); }
+.chrono.fini .bt, .chrono.fini .chrono-quoi { color: var(--sur-bleu); }
 
 .chrono-jauge { height: 3px; background: var(--laiton-doux); }
 .chrono-jauge i { display: block; height: 100%; background: var(--laiton); width: 100%; }
@@ -811,16 +726,17 @@ body.chrono-ouvert .app { padding-bottom: calc(var(--barre) + 104px + env(safe-a
    des boutons de taille fixe. Au-dessus, la ligne unique tient et reste. */
 .chrono-rangee {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  grid-template-areas: "temps quoi plus passer";
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  grid-template-areas: "temps quoi moins plus passer";
   align-items: center;
   gap: 8px;
   padding: 7px 8px 7px 13px;
 }
 .chrono-rangee > :nth-child(1) { grid-area: temps; }
 .chrono-rangee > :nth-child(2) { grid-area: quoi; }
-.chrono-rangee > :nth-child(3) { grid-area: plus; }
-.chrono-rangee > :nth-child(4) { grid-area: passer; }
+.chrono-rangee > :nth-child(3) { grid-area: moins; }
+.chrono-rangee > :nth-child(4) { grid-area: plus; }
+.chrono-rangee > :nth-child(5) { grid-area: passer; }
 
 /* Le seuil est celui ou la place EXISTE, pas celui d'un telephone imagine :
    le temps et les deux boutons occupent 261 px quoi qu'il arrive, et il en
@@ -834,14 +750,15 @@ body.chrono-ouvert .app { padding-bottom: calc(var(--barre) + 104px + env(safe-a
 @media (max-width: 559px) {
   .chrono-rangee {
     grid-template-areas:
-      "temps .    plus passer"
-      "quoi  quoi quoi quoi";
+      "temps .    moins plus passer"
+      "quoi  quoi quoi  quoi quoi";
     row-gap: 1px;
     padding-bottom: 6px;
   }
 }
 .chrono-temps { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.02em; min-width: 3.6em; }
-.chrono-quoi { flex: 1; min-width: 0; font-size: .76rem; color: var(--texte-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chrono-quoi { flex: 1; min-width: 0; font-size: .82rem; color: var(--texte-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chrono-ouvert .pave-cale { height: calc(var(--pave) + 10px); }
 
 /* ---------- listes (programmes, journal) ---------- */
 
@@ -860,7 +777,7 @@ body.chrono-ouvert .app { padding-bottom: calc(var(--barre) + 104px + env(safe-a
 }
 .item-titre { display: flex; align-items: baseline; gap: 8px; }
 .item-titre h3 { flex: 1; min-width: 0; }
-.item-date { font-size: .76rem; color: var(--texte-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.item-date { font-size: .82rem; color: var(--texte-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .item-resume { font-size: .82rem; color: var(--texte-2); margin-top: 3px; }
 /* Ce que le carnet a LU dans un nom d'outil. Bleu quand il a reconnu
    quelque chose, gris sinon — un nom libre est le cas normal, pas une
@@ -872,11 +789,13 @@ body.chrono-ouvert .app { padding-bottom: calc(var(--barre) + 104px + env(safe-a
 .dit-reconnu { color: var(--bleu-vif); }
 .item-lignes { margin-top: 7px; font-size: .84rem; }
 .item-ligne { display: flex; gap: 8px; padding: 1.5px 0; }
-.item-ligne b { font-weight: 550; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* LE NOM PASSE A LA LIGNE plutot que de se couper : « Extension verticale
+   des tri… » ne tenait qu'a 390 px, et un telephone de 360 l'amputait. */
+.item-ligne b { font-weight: 550; flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .item-ligne span { color: var(--texte-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* Une ligne qui s'ouvre : elle reste une ligne, mais elle se touche. 44 px,
    comme tout ce qui se touche dans cette app. */
-.item-bouton { width: 100%; background: none; border: 0; border-bottom: 1px solid var(--bord);
+.item-bouton { width: 100%; background: none; border: 0; border-bottom: 1px solid var(--trait);
                font: inherit; text-align: left; cursor: pointer; align-items: center;
                min-height: 44px; padding: 4px 0; color: var(--texte); }
 .item-bouton:last-of-type { border-bottom: 0; }
@@ -932,7 +851,7 @@ body.chrono-ouvert .app { padding-bottom: calc(var(--barre) + 104px + env(safe-a
    alignes. Une largeur en dur aurait dependu de la police du systeme ; le banc
    d'interface mesure que rien ne se coupe, et que la barre garde de quoi
    comparer des hauteurs. */
-.barre { display: grid; grid-template-columns: minmax(4.2rem, max-content) 1fr auto; align-items: center; gap: 8px; font-size: .8rem; }
+.barre { display: grid; grid-template-columns: minmax(4.2rem, max-content) 1fr auto; align-items: center; gap: 8px; font-size: .82rem; }
 .barre > :first-child { white-space: nowrap; }
 /* Le libelle d'une barre de muscle ouvre la planche : c'est un bouton, et il
    doit le MONTRER sans devenir une puce — la liste en compte vingt. Le
@@ -972,14 +891,14 @@ body.chrono-ouvert .app { padding-bottom: calc(var(--barre) + 104px + env(safe-a
    sur son fond clair — l'inverser rendrait l'anatomie illisible — mais on lui
    pose un cadre pour qu'elle ne flotte pas. */
 .planche { display: block; width: 100%; height: auto; margin: 8px 0;
-           border-radius: 8px; background: #fff; border: 1px solid var(--bord); }
+           border-radius: 8px; background: #fff; border: 1px solid var(--trait); }
 
 /* L'illustration d'un muscle : le membre entier, lui seul en rouge. Elle
    s'ouvre en grand d'un appui, donc c'est un BOUTON — et il ne doit pas
    ressembler a un bouton, juste se toucher. */
 .planche-carte { display: block; margin: 0 auto; max-width: 290px; background: #fff;
-                 border: 1px solid var(--bord); border-radius: 8px; overflow: hidden; }
-.planche-bouton { width: 100%; padding: 0; border: 1px solid var(--bord);
+                 border: 1px solid var(--trait); border-radius: 8px; overflow: hidden; }
+.planche-bouton { width: 100%; padding: 0; border: 1px solid var(--trait);
                   font: inherit; cursor: pointer; }
 /* Un avant-bras fait 420 x 1283 : a pleine largeur il mange tout l'ecran et
    on ne voit plus les barres. En vignette, le rouge reste parfaitement
@@ -992,11 +911,11 @@ body.chrono-ouvert .app { padding-bottom: calc(var(--barre) + 104px + env(safe-a
 .planche-bouton { position: relative; touch-action: pan-y; }
 .planche-rang { position: absolute; right: 6px; bottom: 6px;
                 background: rgba(20, 28, 37, .62); color: #fff;
-                font-size: .7rem; font-variant-numeric: tabular-nums;
+                font-size: .82rem; font-variant-numeric: tabular-nums;
                 padding: 2px 7px; border-radius: 10px; }
 .planche-bouton:focus-visible { outline: 2px solid var(--bleu); outline-offset: 2px; }
 .planche-fond { display: block; width: 100%; height: auto; }
-.bt-planche { font-size: .74rem; padding: 4px 9px; }
+.bt-planche { font-size: .82rem; padding: 4px 9px; }
 /* ---------- envoyer un retour ----------
    Le bloc technique est SOUS LES YEUX : replie ou cache, il ne serait pas
    « visible en entier avant l'envoi », et on ne peut pas consentir a envoyer
@@ -1005,9 +924,9 @@ body.chrono-ouvert .app { padding-bottom: calc(var(--barre) + 104px + env(safe-a
                 font: inherit; line-height: 1.45; }
 .retour-contexte {
   margin: 0 0 10px; padding: 9px 11px;
-  background: var(--fond-2); border: 1px solid var(--bord); border-radius: 8px;
+  background: var(--fond-2); border: 1px solid var(--trait); border-radius: 8px;
   color: var(--texte-2);
-  font: .74rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: .82rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
   /* L'agent utilisateur est long et ne porte aucune espace utile : sans
      ces deux regles il deborde en largeur, ce que l'app refuse partout
      ailleurs — et le banc le mesure a 320 px. */
@@ -1020,12 +939,12 @@ body.chrono-ouvert .app { padding-bottom: calc(var(--barre) + 104px + env(safe-a
    l'italique le dit sans ajouter un mot. */
 .jeton-latin { font-style: italic; }
 
-.legende { display: flex; gap: 12px; font-size: .74rem; color: var(--texte-2); margin-top: 9px; }
+.legende { display: flex; gap: 12px; font-size: .82rem; color: var(--texte-2); margin-top: 9px; }
 .legende span { display: flex; align-items: center; gap: 5px; }
 .legende i { width: 11px; height: 11px; border-radius: 2px; display: block; }
 
 /* le délai depuis la dernière sollicitation encode le risque tendineux */
-.delai { font-variant-numeric: tabular-nums; font-weight: 650; font-size: .8rem; padding: 2px 7px; border-radius: 4px; white-space: nowrap; }
+.delai { font-variant-numeric: tabular-nums; font-weight: 650; font-size: .82rem; padding: 2px 7px; border-radius: 4px; white-space: nowrap; }
 .delai[data-zone="chaud"] { background: var(--tendon-doux); color: var(--tendon); }
 .delai[data-zone="tiede"] { background: var(--laiton-doux); color: var(--laiton); }
 .delai[data-zone="froid"] { background: var(--fond-3); color: var(--texte-2); }
@@ -1131,7 +1050,7 @@ body.chrono-ouvert .app { padding-bottom: calc(var(--barre) + 104px + env(safe-a
 /* ---------- maquette autonome ---------- */
 
 .maquette-fond { padding: 18px 12px 40px; }
-.maquette-fond .annot { font-size: .8rem; color: var(--texte-2); margin: 0 2px 14px; max-width: 46em; }
+.maquette-fond .annot { font-size: .82rem; color: var(--texte-2); margin: 0 2px 14px; max-width: 46em; }
 .maquette-fond hr { border: 0; border-top: 1px solid var(--trait); margin: 26px 0; }
 
 /* ---------- panneau plein écran (édition) ---------- */
@@ -1211,7 +1130,7 @@ body.chrono-ouvert .app { padding-bottom: calc(var(--barre) + 104px + env(safe-a
 .recup-seance-nom b { font-weight: 650; }
 /* Il tourne comme celui des sections d'equipement — meme signe, meme sens. */
 .recup-seance-nom[aria-expanded="false"] .equip-chevron { transform: rotate(-90deg); }
-.recup-seance-sous { display: block; font-size: .78rem; color: var(--texte-2); }
+.recup-seance-sous { display: block; font-size: .82rem; color: var(--texte-2); }
 .recup-corps { margin-top: 8px; }
 .recup-actions { display: flex; gap: 6px; }
 .recup-actions .bt { flex: 1; }
@@ -1245,7 +1164,7 @@ body.chrono-ouvert .app { padding-bottom: calc(var(--barre) + 104px + env(safe-a
 
 /* Combien de series un seul OK valide. Sans ce mot, un exercice de quatre
    series se lit comme un exercice d'une. */
-.recup-compte { font-size: .78rem; color: var(--texte-2); font-weight: 550; }
+.recup-compte { font-size: .82rem; color: var(--texte-2); font-weight: 550; }
 
 /* ---------- les remarques du Suivi ----------
    Une remarque n'est pas un chiffre : elle se lit, et sa source doit se
@@ -1272,7 +1191,7 @@ body.chrono-ouvert .app { padding-bottom: calc(var(--barre) + 104px + env(safe-a
 .remarque-tete[aria-expanded="false"] .equip-chevron { transform: rotate(-90deg); }
 .remarque-tete-texte { flex: 1; min-width: 0; }
 .remarque-genre {
-  display: block; font-size: .68rem; text-transform: uppercase;
+  display: block; font-size: .82rem;
   letter-spacing: .05em; color: var(--texte-3); margin-bottom: 1px;
 }
 .remarque-corps { padding-top: 0; }
@@ -1291,7 +1210,7 @@ body.chrono-ouvert .app { padding-bottom: calc(var(--barre) + 104px + env(safe-a
   color: var(--texte-2);
   line-height: 1.45;
 }
-.remarque-qui a { font-size: .76rem; color: var(--bleu-vif); }
+.remarque-qui a { font-size: .82rem; color: var(--bleu-vif); }
 /* LA LISTE DES EXOS EST DANS L'EN-TETE, donc toujours visible : c'est ce
    que MB est venu chercher, et le corps replie le cachait. Elle porte la
    couleur pleine, pas celle du fait au-dessus — elle est la reponse. */
@@ -1311,7 +1230,7 @@ body.chrono-ouvert .app { padding-bottom: calc(var(--barre) + 104px + env(safe-a
   border: 1px solid var(--trait);
   background: var(--fond-3);
   color: var(--texte-3);
-  font-size: .72rem;
+  font-size: .82rem;
   font-weight: 700;
 }
 .recup-jour.fait { background: var(--laiton-doux); border-color: var(--laiton); color: var(--laiton); }
@@ -1336,10 +1255,9 @@ body.chrono-ouvert .app { padding-bottom: calc(var(--barre) + 104px + env(safe-a
 }
 .plan-entete {
   padding: 2px 4px 5px;
-  font-size: .62rem;
+  font-size: .82rem;
   font-weight: 700;
   letter-spacing: .055em;
-  text-transform: uppercase;
   color: var(--texte-3);
 }
 .plan-entete span { text-align: center; }
@@ -1347,12 +1265,10 @@ body.chrono-ouvert .app { padding-bottom: calc(var(--barre) + 104px + env(safe-a
 .plan-ligne { padding: 2px 4px; }
 
 .sous-titre {
-  font-size: .72rem;
+  font-size: 1.05rem;
   font-weight: 700;
-  letter-spacing: .05em;
-  text-transform: uppercase;
-  color: var(--texte-3);
-  margin: 16px 2px 7px;
+  color: var(--texte);
+  margin: 20px 2px 8px;
 }
 .sous-titre:first-child { margin-top: 0; }
 
@@ -1430,7 +1346,7 @@ body.chrono-ouvert .app { padding-bottom: calc(var(--barre) + 104px + env(safe-a
 }
 .equip-cat b { flex: 1; min-width: 0; font-weight: 600; font-size: .88rem; }
 .equip-compte {
-  font-size: .76rem;
+  font-size: .82rem;
   color: var(--texte-2);
   font-variant-numeric: tabular-nums;
 }
@@ -1442,7 +1358,7 @@ body.chrono-ouvert .app { padding-bottom: calc(var(--barre) + 104px + env(safe-a
 /* Le total de series, lu sans ouvrir le groupe : c'est ce qui permet de
    choisir lequel ouvrir au lieu de tous les ouvrir. */
 .muscle-groupe-total {
-  font-size: .78rem;
+  font-size: .82rem;
   color: var(--texte-2);
   font-variant-numeric: tabular-nums;
 }
@@ -1479,7 +1395,7 @@ body.chrono-ouvert .app { padding-bottom: calc(var(--barre) + 104px + env(safe-a
    pale que le nom : c'est un indice de frequence, pas une etiquette a
    lire d'abord. Etage 3, idee de MB du 10/11. */
 .puce .puce-compte { font-size: .78em; opacity: .6; font-variant-numeric: tabular-nums; }
-.equip-chevron { transition: transform .15s ease; color: var(--texte-3); font-size: .8rem; }
+.equip-chevron { transition: transform .15s ease; color: var(--texte-3); font-size: .82rem; }
 .equip-cat[aria-expanded="false"] .equip-chevron { transform: rotate(-90deg); }
 @media (prefers-reduced-motion: reduce) { .equip-chevron { transition: none; } }
 
@@ -1600,10 +1516,10 @@ body.chrono-ouvert .app { padding-bottom: calc(var(--barre) + 104px + env(safe-a
 .ouca-ligne .equip-coche { margin-right: 9px; flex: none; }
 .ouca-texte { flex: 1; min-width: 0; }
 .ouca-texte b { display: block; font-size: .86rem; font-weight: 600; }
-.ouca-texte span { display: block; font-size: .74rem; color: var(--texte-2); }
+.ouca-texte span { display: block; font-size: .82rem; color: var(--texte-2); }
 .muscle-texte { flex: 1; min-width: 0; }
 .muscle-texte b { display: block; font-size: .86rem; font-weight: 600; }
-.muscle-texte span { display: block; font-size: .74rem; color: var(--texte-2); }
+.muscle-texte span { display: block; font-size: .82rem; color: var(--texte-2); }
 .muscle-ligne[aria-pressed="true"] { background: var(--bleu-doux); }
 .muscle-ligne[aria-pressed="true"] .muscle-texte b { color: var(--bleu); }
 .muscle-ligne[aria-pressed="true"] .equip-coche { background: var(--bleu); border-color: var(--bleu); }
@@ -1618,7 +1534,7 @@ body.chrono-ouvert .app { padding-bottom: calc(var(--barre) + 104px + env(safe-a
 .jeton-medial { border-color: var(--trait-fort); color: var(--texte-2); background: transparent; }
 .jeton-art { border-color: var(--bleu); color: var(--bleu); background: transparent; }
 .muscle-marques { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
-.muscle-marques .jeton { font-size: .66rem; }
+.muscle-marques .jeton { font-size: .82rem; }
 
 /* La ligne de la question du lendemain : le nom de la zone sur son propre
    rang, parce qu'en ligne avec un bouton de taille fixe il se reduisait a
@@ -1626,7 +1542,7 @@ body.chrono-ouvert .app { padding-bottom: calc(var(--barre) + 104px + env(safe-a
 .h24-ligne { display: flex; align-items: center; gap: 8px; padding: 7px 0; }
 .h24-quoi { flex: 1; min-width: 0; }
 .h24-quoi b { display: block; font-weight: 600; }
-.h24-quoi span { display: block; font-size: .78rem; color: var(--texte-2); font-variant-numeric: tabular-nums; }
+.h24-quoi span { display: block; font-size: .82rem; color: var(--texte-2); font-variant-numeric: tabular-nums; }
 
 /* Le cote se lit d'un coup d'oeil, sans se confondre avec un outil : c'est
    une information d'anatomie, pas d'equipement. */
@@ -1697,7 +1613,7 @@ body.chrono-ouvert .app { padding-bottom: calc(var(--barre) + 104px + env(safe-a
   position: absolute;
   right: 2px;
   top: 1px;
-  font-size: .58rem;
+  font-size: .82rem;
   font-weight: 700;
   line-height: 1;
   padding: 1px 3px;
@@ -1718,7 +1634,7 @@ body.chrono-ouvert .app { padding-bottom: calc(var(--barre) + 104px + env(safe-a
   font-size: .86rem;
 }
 .histo-ligne:last-child { border-bottom: 0; }
-.histo-date { color: var(--texte-2); font-size: .78rem; font-variant-numeric: tabular-nums; }
+.histo-date { color: var(--texte-2); font-size: .82rem; font-variant-numeric: tabular-nums; }
 .histo-series { font-variant-numeric: tabular-nums; }
 .histo-total { color: var(--texte-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .histo-record { color: var(--laiton); font-weight: 700; }
@@ -1741,17 +1657,17 @@ body.chrono-ouvert .app { padding-bottom: calc(var(--barre) + 104px + env(safe-a
    Le contour sert de découpe aux régions : les aplats sont des polygones
    grossiers que `clip-path` taille au bord réel du corps. */
 .corps-regions { width: 100%; height: auto; display: block; }
-.peau-corps   { fill: var(--fond-2); }
-.bord-corps   { fill: none; stroke: var(--trait-fort); stroke-width: 1.1; }
+.peau-corps   { fill: var(--fond-3); }
+.bord-corps   { fill: none; stroke: var(--texte-2); stroke-width: .9; }
 /* Chaque zone porte son propre trait : sans lui, deux regions voisines
    tombees dans le meme palier se lisent comme une seule. */
-.zone-region  { cursor: pointer; stroke: var(--fond); stroke-width: 1.3;
+.zone-region  { cursor: pointer; stroke: var(--fond-2); stroke-width: 1.3;
                 stroke-linejoin: round; }
 /* --fond-3 n'etait qu'a 18 de la peau en theme sombre : une region jamais
    travaillee s'y lisait comme « pas dessinee », et non comme « vide ».
    --trait-fort est a 87, et reste froid — il ne peut pas passer pour une
    teinte de charge. */
-.zone-muette  { fill: var(--trait-fort); fill-opacity: .55; }
+.zone-muette  { fill: var(--trait-fort); }
 /* La cible du doigt, invisible et plus large que la forme : a 320 px la
    main ne fait que 12 px, et c'est son vrai gabarit. On elargit la PRISE,
    pas le dessin. */
@@ -1763,18 +1679,18 @@ body.chrono-ouvert .app { padding-bottom: calc(var(--barre) + 104px + env(safe-a
 tr.vedette td { background: var(--fond-2); }
 
 .vues-corps { display: flex; margin-top: 2px; }
-.vues-corps span { flex: 1; text-align: center; font-size: 11px;
+.vues-corps span { flex: 1; text-align: center; font-size: .82rem;
                    font-weight: 600; color: var(--texte-2); }
 
 .echelle-ligne { display: flex; align-items: center; gap: 6px;
-                 margin: 8px 2px 0; font-size: 11px; color: var(--texte-2); }
+                 margin: 8px 2px 0; font-size: .82rem; color: var(--texte-2); }
 .echelle-barre { flex: 1; height: 9px; border-radius: 5px;
-                 background: linear-gradient(90deg, #ddc05f, #dd9a39,
-                                             #d4691c, #b83a12, #99130a); }
+                 background: linear-gradient(90deg, var(--chaleur-1), var(--chaleur-2),
+                                             var(--chaleur-3), var(--chaleur-4), var(--chaleur-5)); }
 
 .table-regions { width: 100%; border-collapse: collapse; margin-top: 10px;
                  font-size: 13px; }
-.table-regions th { text-align: left; font-weight: 600; font-size: 11px;
+.table-regions th { text-align: left; font-weight: 600; font-size: .82rem;
                     color: var(--texte-2); padding: 0 0 4px; }
 .table-regions td { padding: 5px 0; border-top: 1px solid var(--trait);
                     cursor: pointer; }
@@ -1783,10 +1699,10 @@ tr.vedette td { background: var(--fond-2); }
                 border-radius: 3px; margin-right: 7px; vertical-align: -1px; }
 /* Sous le nom et non à côté : à 320 px, « les deux vues » collé au libellé
    faisait déborder la colonne et empilait l'en-tête sur deux lignes. */
-.ou-vue { display: block; font-size: 10px; color: var(--texte-3);
+.ou-vue { display: block; font-size: .82rem; color: var(--texte-3);
           margin-left: 17px; }
-.ecart-haut { color: #c0392b; font-weight: 600; }
-.ecart-bas  { color: #3d6fa8; font-weight: 600; }
+.ecart-haut { color: var(--bleu); font-weight: 600; }
+.ecart-bas  { color: var(--texte-2); font-weight: 600; }
 .ecart-nul  { color: var(--texte-3); }
 
 .bloc-piste { margin-bottom: 10px; }
@@ -1797,7 +1713,7 @@ tr.vedette td { background: var(--fond-2); }
    compresserait le temps. */
 .piste-semaine i.semaine-vide { background: var(--trait); }
 .bornes-semaines { display: flex; justify-content: space-between;
-                   font-size: 10px; color: var(--texte-3); margin-top: 2px; }
+                   font-size: .82rem; color: var(--texte-3); margin-top: 2px; }
 
 /* ---------- Suivi : le choix de la période ----------
    Une seule bande pour les trois blocs qui comptent une charge : un filtre
@@ -1831,7 +1747,7 @@ tr.vedette td { background: var(--fond-2); }
 
 /* A quoi l'onglet courant s'applique. Les compteurs filtraient DEJA par
    type ; ce qui manquait, c'est que l'ecran le dise. */
-.portee { font-size: .76rem; color: var(--texte-3); margin: -2px 2px 10px; }
+.portee { font-size: .82rem; color: var(--texte-3); margin: -2px 2px 10px; }
 
 /* LA BARRE PARTAGEE A QUITTE L'ECRAN le 28/10 — MB : « ce n'est pas un
    style, ca n'a rien a faire la ». Son chiffre est devenu une LIGNE DE
@@ -1854,7 +1770,7 @@ tr.vedette td { background: var(--fond-2); }
 
 
 .periodes { display: flex; gap: 4px; margin-bottom: 12px; }
-.periode-bt { flex: 1; min-height: 40px; padding: 0 2px; font-size: 12px;
+.periode-bt { flex: 1; min-height: 40px; padding: 0 2px; font-size: .82rem;
               font-weight: 600; color: var(--texte-2);
               background: var(--fond-2); border: 1px solid var(--trait);
               border-radius: var(--r); cursor: pointer; }
