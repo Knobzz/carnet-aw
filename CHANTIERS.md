@@ -967,7 +967,10 @@ travaillée est la plus vive, le rouge foncé actuel se perd sur le noir.
    lâche ». Un tour porte un NOM (`avec`), jamais un numéro ; `clePersonne` est la
    seule façon de comparer deux noms, et les tours n'écrivent pas dans la ligne
    « Partenaires ». Épreuve : `revue/epreuve-sparring.html`.
-4. À faire : douleurs sans séance, test de force, compétition.
+4. **FAITE le 27/12 (1.98.0)** : douleur sans séance, blessure, test de force,
+   compétition (`js/vue-corps.js`). Une douleur notée est un relevé `libre`, une
+   entrée à part ; la réponse du lendemain reste unique par jour. Listes neuves :
+   `blessures`, `tests`, `competitions`. Épreuve : `revue/epreuve-corps-force.html`.
 
 **Ses deux contraintes, mot pour mot** : « je ne veux pas perdre mon suivi » et
 « je ne veux pas perdre en fonctionnalité ». Donc : même adresse, même clé de

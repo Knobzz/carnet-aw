@@ -15,6 +15,23 @@ qui disparaît, pas la donnée.
 
 ---
 
+## 1.98.0
+
+**Ton corps et ta force.** Dernière étape de la refonte.
+
+- **Noter une douleur sans séance**, depuis Séance ou Suivi : moment, signes, et si
+  ça t'a gêné cette semaine. Trois zones de plus : pli du coude, bras, main et doigts.
+- **« Et aujourd'hui ? »** s'affiche dès l'ouverture quand tu as eu mal hier.
+- **Suivre une blessure** du premier jour à la reprise : évolution, signes, dernière
+  table, et les fois d'avant au même endroit.
+- **Test de force** : six mouvements, bras par bras, comparés à ton test d'avant et
+  rapportés à ton poids.
+- **Compétitions** : jours restants, marge avec ta catégorie, phases que tu poses,
+  puis ton palmarès.
+- Le carnet montre des faits. Il ne pose aucun diagnostic et ne donne aucun conseil.
+
+---
+
 ## 1.97.0
 
 **Le sparring se note tour par tour.**

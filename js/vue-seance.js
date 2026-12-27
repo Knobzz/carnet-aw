@@ -1084,6 +1084,11 @@
     A.ui.garderEcranAllume(false);   // pas de séance, pas de verrou
     A.ui.vider(hote);
     var e = etat();
+    function refaireAccueil() { accueil(hote); }
+    /* « TON COUDE CE MATIN ? » : la question du lendemain, la ou l'on arrive. Elle
+       vivait dans Suivi, qu'on n'ouvre pas le matin. Rien a demander, rien a
+       l'ecran. */
+    if (A.m.questions24h(e).length) hote.appendChild(A.vues.suivi.lendemain(e, refaireAccueil));
     /* Un programme sans exercice n'est pas lancable : il n'a rien a copier. */
     var actifs = e.programmes.filter(function (p) { return !p.archive && p.exercices.length; });
 
@@ -1129,7 +1134,9 @@
        trois appuis a chaque tour. */
     var duJour = e.seances.filter(function (x) { return x.type === 'sparring'
       /* six heures : une soiree passe minuit */
-      && (x.date === A.m.aujourdHui() || Date.now() - (Date.parse(x.heure) || 0) < 6 * 3600000); }).pop();
+      && (x.date === A.m.aujourdHui()
+        /* …commencee hier pour de bon, pas un sparring antidate a l'instant. */
+        || Date.now() - (Date.parse(x.heure) || 0) < 6 * 3600000 && new Date(x.heure).getDate() === +x.date.slice(8)); }).pop();
     if (duJour) {
       var suite = h('button', { class: 'bt bt-large bt-primaire', style: 'margin-bottom:8px', text: 'Reprendre le sparring du jour' });
       suite.addEventListener('click', function () { A.vues.sparring.editer(duJour, false, function () { accueil(hote); }, true); });
@@ -1143,6 +1150,22 @@
       A.vues.sparring.nouveau(function () { accueil(hote); });
     });
     hote.appendChild(spar);
+
+    hote.appendChild(h('div', { class: 'sous-titre', text: 'Ton corps et ta force' }));
+    var prochaine = A.m.competitionsTriees(e).aVenir.filter(function (x) { return x.date; })[0];
+    if (prochaine) {
+      var co = h('button', { class: 'item' }, h('div', { class: 'item-titre' }, h('h3', { text: prochaine.nom || 'Compétition' })),
+        h('div', { class: 'item-resume', text: A.m.texteEcheance(prochaine) }));
+      co.addEventListener('click', function () { A.vues.corps.competition(prochaine, refaireAccueil); });
+      hote.appendChild(co);
+    }
+    var btDouleur = h('button', { class: 'bt bt-large', text: '+ Noter une douleur' });
+    btDouleur.addEventListener('click', function () { A.vues.corps.douleur(null, refaireAccueil); });
+    hote.appendChild(btDouleur);
+    var btTest = h('button', { class: 'bt', text: 'Test de force' }), btComp = h('button', { class: 'bt', text: 'Compétitions' });
+    btTest.addEventListener('click', function () { A.vues.corps.test(refaireAccueil); });
+    btComp.addEventListener('click', function () { A.vues.corps.competitions(refaireAccueil); });
+    hote.appendChild(h('div', { class: 'grille-2', style: 'margin-top:8px' }, btTest, btComp));
   }
 
   function lancer(programme) {

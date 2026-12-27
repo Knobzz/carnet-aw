@@ -3451,6 +3451,11 @@
     { id: 'poignet',       nom: 'Poignet' },
     { id: 'avant_bras',    nom: 'Avant-bras' },
     { id: 'epaule',        nom: 'Épaule' },
+    /* TROIS DE PLUS le 27/12 (1.98.0) : ni le tendon du biceps, ni le bras (la ou
+       il casse), ni les doigts ne pouvaient se noter. Sources : CHANTIERS §10. */
+    { id: 'pli_coude',     nom: 'Pli du coude' },
+    { id: 'bras',          nom: 'Bras' },
+    { id: 'main_doigts',   nom: 'Main et doigts' },
     { id: 'aucune',        nom: 'Aucune' }
   ];
 
@@ -6883,6 +6888,31 @@
     });
   }
 
+  /* UNE DOULEUR NOTEE SANS SEANCE est un releve `libre`, avec ce que la reponse
+     du lendemain ne demande pas. CES CLES N'EXISTENT QUE REMPLIES : les releves
+     d'avant se relisent octet pour octet. */
+  var MOMENTS = [
+    { id: 'pendant', nom: 'Pendant' }, { id: 'apres', nom: 'Juste après' },
+    { id: 'lendemain', nom: 'Le lendemain' }, { id: 'repos', nom: 'Au repos' }
+  ];
+  var SIGNES = [
+    { id: 'fourmis', nom: 'Fourmillements' }, { id: 'claquement', nom: 'Claquement' },
+    { id: 'lache', nom: 'Coude qui lâche' }, { id: 'gonfle', nom: 'Gonflé' }, { id: 'coup', nom: 'D’un coup' }
+  ];
+  var GENES = [
+    { id: 'non', nom: 'Pas du tout' }, { id: 'peu', nom: 'Un peu' },
+    { id: 'reduit', nom: 'J’ai réduit' }, { id: 'arrete', nom: 'J’ai arrêté' }
+  ];
+  function completerReleve(r, x) {
+    if (!x) return r;
+    if (x.libre) r.libre = true;
+    if (nomDans(MOMENTS, x.quand)) r.quand = x.quand;
+    var s = (Array.isArray(x.signes) ? x.signes : []).filter(function (y) { return nomDans(SIGNES, y); });
+    if (s.length) r.signes = s;
+    if (nomDans(GENES, x.gene)) r.gene = x.gene;
+    return r;
+  }
+
   function normaliserReleves(liste) {
     if (!Array.isArray(liste)) return [];
     var sortie = [];
@@ -6892,26 +6922,235 @@
       if (typeof r.date !== 'string' || !r.date) return;
       var i = r.intensite;
       i = (typeof i === 'number' && isFinite(i)) ? Math.min(10, Math.max(0, Math.round(i))) : null;
-      sortie.push({ id: r.id || uid('rl'), date: r.date, zone: r.zone,
-                    cote: coteValide(r.cote), intensite: i });
+      sortie.push(completerReleve({ id: r.id || uid('rl'), date: r.date, zone: r.zone,
+                    cote: coteValide(r.cote), intensite: i }, r));
     });
     return sortie;
   }
 
   function poserReleve(etat, date, zone, cote, intensite) {
     if (!etat.releves) etat.releves = [];
-    var c = coteValide(cote);
+    var c = coteValide(cote), ancien = null;
     for (var i = etat.releves.length - 1; i >= 0; i--) {
       var r = etat.releves[i];
-      if (r.date === date && r.zone === zone && coteValide(r.cote) === c) {
+      if (!r.libre && r.date === date && r.zone === zone && coteValide(r.cote) === c) {
+        ancien = r;
         etat.releves.splice(i, 1);
       }
     }
     var neuf = { id: uid('rl'), date: date, zone: zone, cote: c,
                  intensite: (typeof intensite === 'number' && isFinite(intensite))
                             ? Math.min(10, Math.max(0, Math.round(intensite))) : null };
+    /* LE MEME ID : sinon une fusion ramene la reponse corrigee a cote de la bonne. */
+    if (ancien) neuf.id = ancien.id;
     etat.releves.push(neuf);
     return neuf;
+  }
+
+  /* UNE DOULEUR NOTEE EST UNE ENTREE A PART (1.98.0). `poserReleve` n'en garde
+     qu'UNE par jour, zone et bras : c'est juste pour la reponse du lendemain,
+     c'etait faux ici — la douleur du soir effacait celle du matin, chiffre et
+     signes. `id` : celle qu'on corrige, sur place. */
+  function noterDouleur(etat, d, id) {
+    if (!etat.releves) etat.releves = [];
+    var i = d.intensite, r = completerReleve({ id: id || uid('rl'), date: d.date, zone: d.zone, cote: coteValide(d.cote),
+      intensite: (typeof i === 'number' && isFinite(i)) ? Math.min(10, Math.max(0, Math.round(i))) : null },
+      { libre: true, quand: d.quand, signes: d.signes, gene: d.gene });
+    for (var k = 0; k < etat.releves.length; k++) {
+      if (id && etat.releves[k].id === id) { etat.releves[k] = r; return r; }
+    }
+    etat.releves.push(r);
+    return r;
+  }
+  /* REPOND-ELLE A « OU EN EST-ELLE LE LENDEMAIN » ? Une douleur PENDANT un nouvel
+     effort, non : la prendre pour la reponse disait « n'est pas revenue a la
+     base » d'un coude qui venait de retravailler. */
+  function repondAuLendemain(r) {
+    return !r.libre || (r.intensite != null && (r.quand === 'lendemain' || r.quand === 'repos'));
+  }
+
+  function supprimerReleve(etat, id) {
+    etat.releves = (etat.releves || []).filter(function (r) { return r.id !== id; });
+  }
+
+  /* CHAQUE FOIS QUE CA A FAIT MAL : les seances, et les douleurs notees sans
+     elles. Les reponses du lendemain n'y sont pas : elles suivent, elles
+     n'ouvrent rien. */
+  function momentsDouleur(etat) {
+    var l = episodesDouleur(etat).map(function (se) {
+      return { date: se.date, seance: se, douleurs: zonesVives(se.douleurs), releve: null };
+    });
+    relevesTries(etat).forEach(function (r) {
+      if (r.libre) l.push({ date: r.date, seance: null, douleurs: [{ zone: r.zone, cote: r.cote, intensite: r.intensite }], releve: r });
+    });
+    return l.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
+  }
+
+  /* ---------- UNE BLESSURE (1.98.0) ----------
+
+     { id, zone, cote, debut, fin, venue, geste, arret, reprise, note }. Dates en
+     'AAAA-MM-JJ', '' quand on ne sait pas. Elle ne RECOPIE aucune douleur : elle
+     borne une periode, et relit ce qui y a ete note. */
+  function ouvrirBlessure(etat, zone, cote, debut) {
+    var b = { id: uid('bl'), zone: zone, cote: coteValide(cote), debut: debut, fin: '', venue: '',
+              geste: '', arret: '', reprise: '', note: '' };
+    if (!etat.blessures) etat.blessures = [];
+    etat.blessures.push(b);
+    return b;
+  }
+  function blessureOuverte(etat, zone, cote) {
+    var c = coteValide(cote), l = ((etat && etat.blessures) || []).filter(function (b) { return !b.fin && b.zone === zone; });
+    /* Un bras pas encore note, d'un cote ou de l'autre, designe la meme. */
+    return l.filter(function (b) { return coteValide(b.cote) === c; })[0]
+        || l.filter(function (b) { return !c || !coteValide(b.cote); })[0] || null;
+  }
+  function blessuresTriees(etat) {
+    return ((etat && etat.blessures) || []).slice().sort(function (a, b) {
+      return (a.fin ? 1 : 0) - (b.fin ? 1 : 0) || String(b.debut).localeCompare(String(a.debut));
+    });
+  }
+  /* « Les deux » concerne chaque bras ; un bras non note n'est attribue a aucun. */
+  function memeEndroit(b, zone, cote) {
+    var v = coteValide(b.cote), c = coteValide(cote);
+    return b.zone === zone && (!v || c === v || c === 'deux' || v === 'deux' && !!c);
+  }
+  function bilanBlessure(etat, b) {
+    var fin = b.fin || aujourdHui(), r = { jours: joursEntre(b.debut, fin), points: [], signes: [], genes: [], avant: [], depuisTable: null,
+              tableSansBras: null, sansBras: 0 };
+    function ecartee(zone, cote) { return coteValide(b.cote) && zone === b.zone && !coteValide(cote); }
+    function dedans(d) { return d >= b.debut && d <= fin; }
+    toutesSeancesTriees(etat).forEach(function (se) {
+      if (!dedans(se.date)) return;
+      zonesVives(se.douleurs).forEach(function (d) {
+        if (memeEndroit(b, d.zone, d.cote)) r.points.push({ date: se.date, intensite: d.intensite });
+        else if (ecartee(d.zone, d.cote)) r.sansBras += 1;
+      });
+    });
+    var signes = {}, genes = {};
+    relevesTries(etat).slice().reverse().forEach(function (x) {
+      if (!dedans(x.date)) return;
+      if (!memeEndroit(b, x.zone, x.cote)) { if (ecartee(x.zone, x.cote)) r.sansBras += 1; return; }
+      r.points.push({ date: x.date, intensite: x.intensite });
+      (x.signes || []).forEach(function (s) {
+        if (!signes[s]) signes[s] = { nom: nomDans(SIGNES, s), fois: 0, premiere: x.date, derniere: x.date };
+        signes[s].fois += 1; signes[s].derniere = x.date;
+      });
+      if (x.gene) genes[semaineDe(x.date)] = nomDans(GENES, x.gene);
+    });
+    r.points.sort(function (x, y) { return x.date.localeCompare(y.date); });
+    r.signes = SIGNES.filter(function (s) { return signes[s.id]; }).map(function (s) { return signes[s.id]; });
+    r.genes = Object.keys(genes).sort().reverse().map(function (s) { return { semaine: s, nom: genes[s] }; });
+    r.avant = blessuresTriees(etat).filter(function (x) {
+      return x !== b && x.fin && x.debut < b.debut && x.zone === b.zone && coteValide(x.cote) === coteValide(b.cote);
+    });
+    if (!b.fin) {
+      var vise = cotesCouverts(b.cote);
+      (etat.seances || []).forEach(function (se) {
+        if (!se || se.type !== 'sparring') return;
+        var j = joursDepuis(se.date), c = cotesDuSparring(se);
+        if (j < 0) return;
+        /* SANS BRAS NOTE, on le dit a part : le taire annoncait quarante jours de
+           repos a qui avait tire hier. */
+        if (vise.length && !c.length) { if (r.tableSansBras == null || j < r.tableSansBras) r.tableSansBras = j; return; }
+        if (vise.length && !c.some(function (x) { return vise.indexOf(x) >= 0; })) return;
+        if (r.depuisTable == null || j < r.depuisTable) r.depuisTable = j;
+      });
+    }
+    return r;
+  }
+
+  /* ---------- LE TEST DE FORCE (1.98.0) ----------
+
+     { id, date, montage, lignes: [{ nom, unite: 'kg'|'s', gauche, droit }] }. Le
+     suivant reprend les MOUVEMENTS et le montage, jamais les chiffres. */
+  var MOUVEMENTS_TEST = ['Pronation', 'Cup', 'Rising', 'Side pressure', 'Back pressure', 'Doigts'];
+  function testsTries(etat) {
+    return ((etat && etat.tests) || []).map(function (t, i) { return [t, i]; }).sort(function (a, b) {
+      return String(b[0].date).localeCompare(String(a[0].date)) || b[1] - a[1];
+    }).map(function (x) { return x[0]; });
+  }
+  function nouveauTest(etat) {
+    var d = testsTries(etat)[0];
+    return { id: uid('te'), date: aujourdHui(), montage: d ? d.montage : '',
+             lignes: (d ? d.lignes : MOUVEMENTS_TEST.map(function (n) { return { nom: n, unite: 'kg' }; })).map(function (x) {
+               return { nom: x.nom, unite: x.unite === 's' ? 's' : 'kg', gauche: '', droit: '' };
+             }) };
+  }
+  function testVierge(t) { return !t.lignes.some(function (x) { return String(x.gauche || '').trim() || String(x.droit || '').trim(); }); }
+  /* La derniere fois AVANT ce test ou ce bras a eu un chiffre, dans la meme unite. */
+  function testPrecedent(etat, test, ligne, cote) {
+    var l = testsTries(etat), i = l.indexOf(test), s = slug(ligne.nom);
+    if (!s) return null;
+    for (var k = i < 0 ? 0 : i + 1; k < l.length; k++) {
+      for (var j = 0; j < l[k].lignes.length; j++) {
+        var x = l[k].lignes[j], v = nombre(x[cote]);
+        if (slug(x.nom) === s && (x.unite === 's') === (ligne.unite === 's') && v != null) return { valeur: v, date: l[k].date };
+      }
+    }
+    return null;
+  }
+
+  /* ---------- UNE COMPETITION (1.98.0) ---------- */
+  var PHASES = [
+    { id: 'volume', nom: 'Volume' }, { id: 'force', nom: 'Force' },
+    { id: 'approche', nom: 'Approche' }, { id: 'repos', nom: 'Repos' }
+  ];
+  function nouvelleCompetition() {
+    return { id: uid('co'), nom: '', date: '', inscription: '', cote: null, limite: '', reglement: '',
+             phases: {}, gagnes: '', perdus: '', place: '', pesee: '', retenir: '' };
+  }
+  function competitionVierge(x) {
+    return !['nom', 'date', 'inscription', 'limite', 'reglement', 'gagnes', 'perdus', 'place', 'pesee', 'retenir'].some(function (k) {
+      return String(x[k] || '').trim();
+    }) && !x.cote && !PHASES.some(function (p) { return nombre(x.phases[p.id]); });
+  }
+  function competitionsTriees(etat) {
+    var auj = aujourdHui(), l = (etat && etat.competitions) || [];
+    return {
+      aVenir: l.filter(function (x) { return !x.date || x.date >= auj; }).sort(function (a, b) {
+        return String(a.date || '9').localeCompare(String(b.date || '9'));
+      }),
+      passees: l.filter(function (x) { return x.date && x.date < auj; }).sort(function (a, b) { return b.date.localeCompare(a.date); })
+    };
+  }
+  function jourDecale(iso, n) {
+    var d = dateObjet(iso), z = function (x) { return (x < 10 ? '0' : '') + x; };
+    d.setDate(d.getDate() + n);
+    return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate());
+  }
+  /* LES PHASES REMONTENT DEPUIS LE JOUR J : la derniere y finit. Rien n'est
+     propose ; une phase a zero semaine n'existe pas. */
+  function phasesCompetition(x) {
+    if (!x.date) return [];
+    var fin = x.date, auj = aujourdHui(), r = [];
+    PHASES.slice().reverse().forEach(function (p) {
+      var n = Math.min(104, Math.round(nombre(x.phases && x.phases[p.id]) || 0));
+      if (n <= 0) return;
+      var debut = jourDecale(fin, -7 * n);
+      r.unshift({ id: p.id, nom: p.nom, semaines: n, debut: debut, fin: fin, encours: auj >= debut && auj < fin });
+      fin = debut;
+    });
+    return r;
+  }
+  function texteEcheance(x) {
+    if (!x.date) return 'date à mettre';
+    var j = joursEntre(aujourdHui(), x.date);
+    if (j < 0) return texteResultat(x) || 'passée';
+    var p = phasesCompetition(x).filter(function (y) { return y.encours; })[0];
+    return (j === 0 ? 'aujourd’hui' : j === 1 ? 'demain' : 'dans ' + j + ' jours') + (p ? ', phase ' + p.nom.toLowerCase() : '');
+  }
+  function texteResultat(x) {
+    return [String(x.place || '').trim(), texteBilan({ gagne: nombre(x.gagnes) || 0, perdu: nombre(x.perdus) || 0, nul: 0 })].filter(Boolean).join(', ');
+  }
+  /* L'ecart avec la limite, en fait. Aucun conseil de poids. */
+  function margeCategorie(etat, x) {
+    /* « -80 kg » est la facon d'ecrire une categorie, pas un nombre negatif ;
+       « +105 » n'a pas de limite haute, donc pas de marge. */
+    var lim = nombre(String(x.limite || '').replace(/^\s*[-−–]\s*/, '').replace(/\s*kg\s*$/i, ''));
+    if (!lim || lim <= 0 || /^\s*\+/.test(x.limite)) return null;
+    var passee = x.date && x.date < aujourdHui(), p = nombre(x.pesee);
+    var pe = p ? { poids: p, date: x.date || aujourdHui() } : poidsAuJour(etat, passee ? x.date : aujourdHui());
+    return pe ? { poids: pe.poids, date: pe.date, limite: lim, marge: Math.round((lim - pe.poids) * 100) / 100 } : null;
   }
 
   /* ==================================================================
@@ -7051,7 +7290,7 @@
     relevesTries(etat).forEach(function (r) {
       var j = joursEntre(r.date, auj);
       var k = cle(r.zone, r.cote);
-      if (j === 0) { repondu[k] = true; return; }
+      if (j === 0) { if (repondAuLendemain(r)) repondu[k] = true; return; }
       if (j < 1 || j > 2) return;
       if (!derniers[k] || derniers[k].date < r.date) {
         derniers[k] = { zone: r.zone, cote: r.cote, date: r.date,
@@ -7081,10 +7320,18 @@
     var vues = {}, ordre = [];
     toutesSeancesTriees(etat).forEach(function (se) {
       zonesVives(se.douleurs).forEach(function (d) {
-        if (!vues[d.zone]) { vues[d.zone] = 1; ordre.push(d.zone); }
+        if (!vues[d.zone] || vues[d.zone] < se.date) vues[d.zone] = se.date;
+        if (ordre.indexOf(d.zone) < 0) ordre.push(d.zone);
       });
     });
-    return ordre;
+    /* CELLES NOTEES SANS SEANCE AUSSI, sinon leur pente n'existait pas. */
+    ((etat && etat.releves) || []).forEach(function (r) {
+      if (!vues[r.zone] || vues[r.zone] < r.date) vues[r.zone] = r.date;
+      if (ordre.indexOf(r.zone) < 0) ordre.push(r.zone);
+    });
+    return ordre.map(function (z, i) { return [z, i]; }).sort(function (a, b) {
+      return vues[b[0]].localeCompare(vues[a[0]]) || a[1] - b[1];
+    }).map(function (x) { return x[0]; });
   }
 
   /* Tout ce qu'un exercice a donne, seance par seance, du plus recent au plus
@@ -7844,9 +8091,9 @@
        `e.zone` sur une seance, qui n'en a pas. La zone vit dans
        `seance.douleurs`, et `zonesVives` ecarte « aucune ». */
     var douleursMediales = 0;
-    (episodesDouleur(etat) || []).forEach(function (se) {
+    momentsDouleur(etat).forEach(function (se) {
       if (depuisJours != null && joursDepuis(se.date) > depuisJours) return;
-      var touche = zonesVives(se.douleurs).some(function (d) {
+      var touche = se.douleurs.some(function (d) {
         return d.zone === 'coude_medial';
       });
       if (touche) douleursMediales += 1;
@@ -8206,6 +8453,12 @@
     normaliserPesees: normaliserPesees, peseesTriees: peseesTriees,
     poserPesee: poserPesee, supprimerPesee: supprimerPesee,
     poidsAuJour: poidsAuJour,
+    supprimerReleve: supprimerReleve, noterDouleur: noterDouleur, repondAuLendemain: repondAuLendemain, momentsDouleur: momentsDouleur, MOMENTS: MOMENTS, SIGNES: SIGNES, GENES: GENES,
+    ouvrirBlessure: ouvrirBlessure, blessureOuverte: blessureOuverte, blessuresTriees: blessuresTriees, bilanBlessure: bilanBlessure,
+    testsTries: testsTries, nouveauTest: nouveauTest, testVierge: testVierge, testPrecedent: testPrecedent,
+    PHASES: PHASES, nouvelleCompetition: nouvelleCompetition, competitionVierge: competitionVierge,
+    competitionsTriees: competitionsTriees, phasesCompetition: phasesCompetition, texteEcheance: texteEcheance,
+    texteResultat: texteResultat, margeCategorie: margeCategorie, nomDans: nomDans,
     poserReleve: poserReleve, questions24h: questions24h, ecart24h: ecart24h,
     volumeRecupParSemaine: volumeRecupParSemaine,
     rangParType: rangParType, serieAuRangParType: serieAuRangParType,

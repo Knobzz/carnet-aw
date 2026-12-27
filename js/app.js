@@ -3,7 +3,7 @@
   'use strict';
   var h = A.ui.h;
 
-  window.APP_VERSION = '1.97.0';
+  window.APP_VERSION = '1.98.0';
 
   var ONGLETS = [
     { id: 'seance',     nom: 'Séance',    icone: 'M7 7v10M17 7v10M7 12h10M3 9.5v5M21 9.5v5' },
@@ -113,7 +113,8 @@
     document.body.appendChild(app);
     document.body.appendChild(barre);
 
-    courant = A.store.etat().seanceEnCoursId ? 'seance'
+    /* LA QUESTION DU MATIN EST SUR SEANCE : s'il y en a une, on y ouvre. */
+    courant = A.store.etat().seanceEnCoursId || A.m.questions24h(A.store.etat()).length ? 'seance'
             : (A.store.etat().programmes.length ? 'programmes' : 'seance');
     rafraichir();
 

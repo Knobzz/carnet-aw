@@ -286,7 +286,8 @@ select.champ { appearance: none; background-image: none; }
    faute d'avoir pu la faire tomber — une regle qu'on ne voit pas servir ne
    prouve rien et se contente d'encombrer. Ce qui protege le comportement,
    c'est le controle qui mesure la hauteur reelle du groupe. */
-.grille-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.grille-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.grille-2 input[type="date"] { min-width: 0; padding-left: 8px; padding-right: 6px; }
 
 /* interrupteur / puces de choix */
 .puce {
@@ -1723,6 +1724,26 @@ body:has(.serie.active):not(:has(.panneau)) .toast {
 .lache-titre { font-size: 1rem; margin: 0 0 6px; }
 .lache { margin-bottom: 10px; }
 .lache small { display: block; font-size: .82rem; color: var(--texte-2); margin-top: 4px; }
+
+/* ---------- corps et force ---------- */
+.evolution { display: flex; align-items: flex-end; gap: 5px; height: 100px; }
+.evolution > div { flex: 1; max-width: 34px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+.evolution b { font-size: .82rem; }
+.evolution i { display: block; width: 100%; border-radius: 3px 3px 0 0; background: var(--bleu); }
+.evolution i[data-niveau="moyen"] { background: var(--laiton); }
+.evolution i[data-niveau="haut"] { background: var(--tendon); }
+.evolution i[data-niveau="inconnu"] { background: var(--trait-fort); }
+.evolution-dates { display: flex; justify-content: space-between; font-size: .82rem; color: var(--texte-2); margin-top: 5px; }
+div.records-ligne { cursor: default; }
+.test-tete { display: grid; grid-template-columns: minmax(0, 1fr) auto var(--tap); gap: 8px; align-items: center; margin-bottom: 10px; }
+.phases { display: flex; gap: 3px; margin: 0 0 14px; }
+.phases > span { min-width: 62px; padding: 7px 4px; background: var(--fond-3); border-radius: 4px; overflow: hidden; }
+.phases b, .phases small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.phases b { font-size: .82rem; letter-spacing: -.01em; }
+.phases small { font-size: .82rem; color: var(--texte-2); }
+.phases .la { background: var(--bleu); color: var(--sur-bleu); }
+.phases .la small { color: var(--sur-bleu); }
+.grille-phases { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 
 .disques-dit { font-size: 1.15rem; font-weight: 700; margin: 0 0 14px; }
 .disques-ajout { display: grid; grid-template-columns: 1fr auto; gap: 8px; }

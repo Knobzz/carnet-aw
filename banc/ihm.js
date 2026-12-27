@@ -114,7 +114,7 @@
       /* `vue-sparring.js` MANQUAIT jusqu'au 27/10 : `A.vues.sparring` etait
          undefined dans l'hote, l'appui ne faisait rien, et toute la vue
          echappait au banc. Trouve en branchant le sparring sur Seance. */
-      + s('vue-sparring.js')
+      + s('vue-sparring.js') + s('vue-corps.js')
       /* `vue-journal.js` MANQUAIT aussi, trouve le 28/10 en rendant la
          journee de recup supprimable. Deux vues entieres echappaient au
          banc ; celle-ci portait justement la carte morte. */

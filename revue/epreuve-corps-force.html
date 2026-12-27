@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Épreuve — corps et force</title>
+<!-- 1.98.0, 2026-12-27. Bac à sable seulement (clé carnet-aw-bac).
+     Chute : ?racine=../_avant_corps/ (la 1.97.0).
+     Le cas 1 compare le carnet avant/après : git archive afaf42b | tar -x -C _avant_corps -->
+<style>
+ body{font:14px/1.5 system-ui,sans-serif;margin:0;padding:14px;background:#111;color:#eee}
+ h1{font-size:17px;margin:0} h2{font-size:14px;margin:14px 0 4px}
+ .l{font:12.5px ui-monospace,monospace;white-space:pre-wrap}.ok{color:#7ee08a}.ko{color:#ff8d8d}
+ iframe{position:fixed;left:0;top:0;border:0;opacity:0;pointer-events:none}
+</style></head><body>
+<h1>Douleur, blessure, test de force, compétition</h1><p id="score">en cours…</p><div id="s"></div>
+<script>
+(async function () {
+  'use strict';
+  var S = document.getElementById('s'), bons = 0, total = 0;
+  var q = /[?&]racine=([^&]+)/.exec(location.search), R = '../';
+  if (q && /^\.\.\/[A-Za-z0-9_\-]+\/$/.test(decodeURIComponent(q[1]))) R = decodeURIComponent(q[1]);
+  function ligne(c, t) { var d = document.createElement('div'); d.className = 'l ' + c; d.textContent = t; S.appendChild(d); }
+  function egal(o, a, t) { total++; var ok = String(o) === String(a); if (ok) bons++;
+    ligne(ok ? 'ok' : 'ko', (ok ? '✓ ' : '✗ ') + t + (ok ? '' : '\n    attendu ' + a + ' · obtenu ' + o)); }
+  function vrai(o, t) { egal(!!o, true, t); }
+  function pause(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function vider() { ['', '-filet', '-illisible'].forEach(function (x) { localStorage.removeItem('carnet-aw-bac' + x); }); }
+  async function monter(racine, l, h2) {
+    var r = await fetch(racine + 'index.html?t=' + Date.now()); if (!r.ok) return null;
+    var h = (await r.text()).replace(/\?v=[^"'&]*/g, '?v=' + Date.now() + Math.random())
+      .replace(/<head([^>]*)>/i, '<head$1><style>html{scrollbar-width:none}</style><base href="' + racine + '"><scr' + 'ipt>window.__BAC_A_SABLE=1;</scr' + 'ipt>');
+    var f = document.createElement('iframe'); f.style.width = (l || 390) + 'px'; f.style.height = (h2 || 844) + 'px'; document.body.appendChild(f);
+    await new Promise(function (r) { f.onload = r; f.srcdoc = h; }); await pause(200); f.onload = null; return f;
+  }
+  async function cas(titre, corps, l, h2) {
+    var h = document.createElement('h2'); h.textContent = titre; S.appendChild(h); vider();
+    var f = await monter(R, l, h2);
+    try { await corps(f.contentWindow, f.contentWindow.App, f.contentWindow.App.m); }
+    catch (e) { total++; ligne('ko', '✗ CE CAS A PLANTÉ : ' + e.message); }
+    f.remove(); await pause(300);
+  }
+  function haut(w) { return [].slice.call(w.document.querySelectorAll('.popo, .panneau')).pop() || w.document; }
+  /* le libellé exact d’abord : « Enregistrer » n’est pas « Enregistrer et suivre… » */
+  function bt(w, t, ou) { var l = [].filter.call((ou || haut(w)).querySelectorAll('button'), function (b) { return b.offsetHeight && b.textContent.trim().indexOf(t) === 0; });
+    return l.filter(function (b) { return b.textContent.trim() === t; })[0] || l[0]; }
+  async function tap(w, t, ou) { var b = bt(w, t, ou); if (!b) throw new Error('pas de bouton « ' + t + ' »'); b.click(); await pause(60); }
+  async function ferme(w) { bt(w, '✕').click(); await pause(300); }
+  function champ(w, label) { return [].filter.call(haut(w).querySelectorAll('.groupe'), function (g) { var l = g.querySelector('label'); return l && l.textContent === label; }).map(function (g) { return g.querySelector('input, textarea'); })[0]; }
+  function ecrire(w, label, v, ev) { var c = champ(w, label); if (!c) throw new Error('pas de champ « ' + label + ' »'); c.value = v; c.dispatchEvent(new w.Event('input')); c.dispatchEvent(new w.Event('change')); }
+  function T(w) { return haut(w).textContent || haut(w).body.textContent; }
+  /* une douleur notée sans séance */
+  function note(m, e, date, zone, cote, i, x) { var d = Object.assign({ date: date, zone: zone, cote: cote, intensite: i }, x);
+    if (m.noterDouleur) return m.noterDouleur(e, d); return m.poserReleve(e, date, zone, cote, i, x); }
+  function jour(n) { var d = new Date(); d.setDate(d.getDate() - n); var z = function (x) { return (x < 10 ? '0' : '') + x; }; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); }
+
+  /* ---- 1 ---- */
+  var t1 = document.createElement('h2'); t1.textContent = '1. Ton carnet d’avant reste le même'; S.appendChild(t1); vider();
+  var av = await monter('../_avant_corps/');
+  if (!av || !av.contentWindow.App) { ligne('', '[temoin] la 1.97.0 n’est pas montée : CE CAS N’EST PAS JOUÉ'); if (av) av.remove(); }
+  else {
+    var A0 = av.contentWindow.App, m0 = A0.m, e0 = A0.store.vide(), k;
+    for (k = 40; k > 1; k--) { var s0 = k % 2 ? m0.seanceSparring() : m0.seanceMuscu(null); s0.date = jour(k); s0.note = 'n'; s0.douleurs = [{ zone: k % 3 ? 'coude_medial' : 'poignet', cote: 'droit', intensite: k % 8 }]; e0.seances.push(s0); m0.poserReleve(e0, jour(k - 1), 'coude_medial', 'droit', k % 5); m0.poserPesee(e0, jour(k), 80 + k / 10); }
+    e0.adversaires = [{ id: 'a', nom: 'Marc', note: 'n' }]; A0.store.remplacer(e0); A0.store.sauver(true); await pause(150);
+    var photo = function (x) { var o = JSON.parse(JSON.stringify(x)); ['rev', 'revA', 'modifieA', 'chrono', 'blessures', 'tests', 'competitions'].forEach(function (c) { delete o[c]; }); return JSON.stringify(o); };
+    var avant = photo(A0.store.etat()), q0 = JSON.stringify([m0.questions24h(A0.store.etat()), m0.zonesRencontrees(A0.store.etat())]); av.remove(); await pause(300);
+    var ap = await monter(R), A1 = ap.contentWindow.App;
+    ['seance', 'journal', 'suivi', 'reglages'].forEach(function (v) { A1.app.aller(v); }); A1.store.sauver(true); await pause(150); ap.remove(); await pause(300);
+    ap = await monter(R); A1 = ap.contentWindow.App; egal(photo(A1.store.etat()) === avant, true, 'séances, douleurs, réponses du lendemain, pesées et adversaires : identiques');
+    egal(JSON.stringify([A1.m.questions24h(A1.store.etat()), A1.m.zonesRencontrees(A1.store.etat())]), q0, 'et le carnet pose les mêmes questions'); ap.remove(); await pause(300);
+  }
+
+  await cas('2. Une douleur un jour de repos', async function (w, A, m) {
+    A.app.aller('seance'); await tap(w, '+ Noter une douleur'); await tap(w, 'Enregistrer'); egal(A.store.etat().releves.length, 0, '[temoin] sans dire où, rien ne s’enregistre');
+    await tap(w, 'Pli du coude'); await tap(w, 'Droit'); await tap(w, '4'); await tap(w, 'Le lendemain'); await tap(w, 'Fourmillements'); await tap(w, 'J’ai réduit'); await tap(w, 'Enregistrer'); await pause(250);
+    var r = A.store.etat().releves[0]; egal([r.zone, r.cote, r.intensite, r.quand, r.signes, r.gene, r.libre].join(), 'pli_coude,droit,4,lendemain,fourmis,reduit,true', 'zone neuve, bras, intensité, moment, signe et gêne');
+    var brut = JSON.parse(localStorage.getItem('carnet-aw-bac')); A.store.remplacer(brut); egal(JSON.stringify(A.store.etat().releves[0]), JSON.stringify(r), 'tout survit à un import');
+    A.app.aller('suivi'); await pause(80); var t = w.document.body.textContent; vrai(/sans séance/.test(t) && /Pli du coude D 4\/10/.test(t) && /Le lendemain, Fourmillements/.test(t), 'Suivi la montre, avec ses signes'); vrai(/Pli du coude1 fois/.test(t), 'et sa pente');
+    await tap(w, 'Corriger', w.document); await tap(w, '6'); await tap(w, 'Enregistrer'); await pause(250); egal(A.store.etat().releves.map(function (x) { return x.intensite; }).join(), '6', 'la corriger ne la double pas');
+    m.poserReleve(A.store.etat(), jour(0), 'pli_coude', 'droit', 2); egal(A.store.etat().releves.length + A.store.etat().releves[0].signes.join(), '2fourmis', 'répondre au chiffre du jour n’efface pas la douleur notée'); A.store.etat().releves.pop();
+    await tap(w, 'Corriger', w.document); await tap(w, '✕'); await pause(250); egal(A.store.etat().releves.length, 1, '[temoin] fermer sans enregistrer ne change rien');
+    await tap(w, 'Corriger', w.document); await tap(w, 'Supprimer cette douleur'); await tap(w, 'Appuyer encore'); await pause(250); egal(A.store.etat().releves.length, 0, 'et elle se supprime');
+  });
+
+  await cas('3. La question du matin est sur le premier écran', async function (w, A, m) {
+    A.app.aller('seance'); await pause(40); vrai(!/Et aujourd’hui/.test(w.document.body.textContent), '[temoin] rien à demander, rien à l’écran');
+    note(m, A.store.etat(), jour(1), 'coude_medial', 'droit', 5, { libre: true }); A.app.aller('journal'); A.app.aller('seance'); await pause(60); vrai(/Et aujourd’hui/.test(w.document.body.textContent), 'une douleur d’hier pose la question sur Séance');
+    await tap(w, 'Répondre', w.document); await tap(w, '2'); await pause(80); egal(m.questions24h(A.store.etat()).length, 0, 'répondre l’efface'); egal(m.momentsDouleur(A.store.etat()).length, 1, '[temoin] et la réponse n’ouvre pas un nouvel épisode');
+  });
+
+  await cas('4. Une blessure, du premier jour à la reprise', async function (w, A, m) {
+    var e = A.store.etat(), sp = function (n, c) { var s = m.seanceSparring(); s.date = jour(n); s.cote = c; e.seances.push(s); return s; }; sp(9, 'droit').douleurs = [{ zone: 'coude_medial', cote: 'droit', intensite: 6 }]; sp(2, 'gauche').douleurs = [{ zone: 'coude_medial', cote: 'gauche', intensite: 9 }];
+    note(m, e, jour(30), 'coude_medial', 'droit', 8, { libre: true }); note(m, e, jour(5), 'coude_medial', 'droit', 3, { libre: true, signes: ['claquement'], gene: 'arrete' });
+    A.app.aller('seance'); await tap(w, '+ Noter une douleur'); await tap(w, 'Coude médial'); await tap(w, 'Droit'); await tap(w, '2'); ecrire(w, 'Date', jour(20)); await tap(w, 'Enregistrer et suivre'); await pause(350);
+    var b = e.blessures[0]; egal(b.zone + b.cote + b.debut, 'coude_medialdroit' + jour(20), '« suivre comme une blessure » l’ouvre à la date de la douleur');
+    var r = m.bilanBlessure(e, b); egal(r.points.map(function (p) { return p.intensite; }).join(), '2,6,3', 'son évolution : ce bras, cette période, séances comprises'); egal(r.depuisTable, 9, 'la dernière table de CE bras'); egal(r.signes[0].nom + r.signes[0].fois + r.genes[0].nom, 'Claquement1J’ai arrêté', 'les signes et la gêne');
+    vrai(/Ouverte depuis3 semaines/.test(T(w)) && /bras droitil y a 9 jours/.test(T(w)), 'l’écran le dit'); ecrire(w, 'Geste en cause', 'Hook'); ecrire(w, 'Première reprise', jour(1)); egal(b.geste + b.reprise, 'Hook' + jour(1), 'geste et reprise');
+    ecrire(w, 'Finie le', jour(25)); egal(b.fin, '', 'une fin avant le début est refusée'); await tap(w, 'Clore'); egal(b.fin, jour(0), 'elle se clôt'); await tap(w, 'La rouvrir'); egal(b.fin, '', 'et se rouvre'); await ferme(w);
+    var v = m.ouvrirBlessure(e, 'coude_medial', 'droit', jour(100)); v.fin = jour(65); egal(m.bilanBlessure(e, b).avant.length, 1, 'les fois d’avant, au même endroit');
+    A.app.aller('seance'); await tap(w, '+ Noter une douleur'); await tap(w, 'Coude médial'); await tap(w, 'Droit'); vrai(/suivie depuis 3 semaines/.test(T(w)), 'une nouvelle douleur au même endroit montre le suivi ouvert, sans en créer un second'); await ferme(w);
+    A.app.aller('suivi'); await pause(60); vrai(/Tes blessures/.test(w.document.body.textContent), 'elle est dans Suivi'); await tap(w, 'Coude médial, droit', w.document); await tap(w, 'Supprimer ce suivi'); await tap(w, 'Appuyer encore'); await pause(250); egal(e.blessures.length + '/' + e.releves.length, '1/3', 'supprimer le suivi garde les douleurs');
+  });
+
+  await cas('5. Le test de force', async function (w, A, m) {
+    m.poserPesee(A.store.etat(), jour(3), 80); A.app.aller('seance'); await tap(w, 'Test de force'); await tap(w, 'Nouveau test'); await pause(80); await tap(w, 'Enregistrer le test'); await pause(300); egal(A.store.etat().tests.length, 0, '[temoin] un test sans chiffre ne laisse rien');
+    await tap(w, 'Nouveau test'); await pause(60); egal(haut(w).querySelectorAll('.test-tete').length, 6, 'six mouvements de bras de fer proposés'); ecrire(w, 'Montage', 'Poignée ronde'); ecrire(w, 'Gauche', '22'); ecrire(w, 'Droit', '26,5'); ecrire(w, 'Date', jour(60)); await tap(w, 'Enregistrer le test'); await pause(300);
+    var t = A.store.etat().tests[0]; egal(t.date + t.lignes[0].droit, jour(60) + '26,5', 'il s’enregistre à la frappe'); await tap(w, 'Nouveau test'); await pause(60);
+    egal(champ(w, 'Montage').value + champ(w, 'Gauche').value, 'Poignée ronde', 'le suivant reprend le montage, pas les chiffres'); ecrire(w, 'Droit', '28'); vrai(/Avant : 26,5 kg, \+1,5 kg/.test(T(w)), 'et compare en direct'); await tap(w, 'Enregistrer le test'); await pause(300);
+    vrai(/28 kg\+1,5 kg · 35 %/.test(T(w)), 'le tableau : écart et part du poids'); egal(m.testPrecedent(A.store.etat(), t, t.lignes[0], 'droit'), null, '[temoin] le premier n’a rien avant lui');
+    var t2 = A.store.etat().tests[1]; t2.lignes[0].unite = 's'; egal(m.testPrecedent(A.store.etat(), t2, t2.lignes[0], 'droit'), null, 'des secondes ne se comparent pas à des kilos');
+  });
+
+  await cas('6. Une compétition', async function (w, A, m) {
+    m.poserPesee(A.store.etat(), jour(3), 77.6); A.app.aller('seance'); await tap(w, 'Compétitions'); await tap(w, '+ Ajouter'); await tap(w, 'Enregistrer'); await pause(300); egal(A.store.etat().competitions.length, 0, '[temoin] vide, elle ne laisse rien');
+    await tap(w, '+ Ajouter'); ecrire(w, 'Nom', 'Open'); ecrire(w, 'Date', jour(-41)); ecrire(w, 'Limite de poids (kg)', '80'); ecrire(w, 'Force', '4'); ecrire(w, 'Approche', '3'); ecrire(w, 'Repos', '1'); var c = A.store.etat().competitions[0];
+    vrai(/dans 41 jours, phase force/.test(T(w)) && /marge de 2,4 kg/.test(T(w)), 'échéance, phase du jour et marge'); ecrire(w, 'Limite de poids (kg)', '75'); vrai(/2,6 kg au-dessus/.test(T(w)), 'au-dessus de la limite : un fait, sans conseil');
+    egal(m.phasesCompetition(c).map(function (p) { return p.nom + p.debut; }).join(), 'Force' + jour(15) + ',Approche' + jour(-13) + ',Repos' + jour(-34), 'les phases finissent le jour J'); vrai(!/Le résultat/.test(haut(w).innerText), '[temoin] pas de résultat avant le jour');
+    await tap(w, 'Enregistrer'); await pause(300); await ferme(w); vrai(/Opendans 41 jours/.test(w.document.body.textContent), 'elle s’affiche sur Séance');
+    c.date = jour(10); c.place = '3e'; c.gagnes = '2'; c.perdus = '2'; await tap(w, 'Compétitions', w.document); vrai(/Ton palmarès/.test(T(w)) && /3e, 2 gagnés, 2 perdus/.test(T(w)), 'puis au palmarès'); await tap(w, 'Open,'); vrai(/À retenir/.test(haut(w).innerText), 'où le résultat se remplit');
+  });
+
+  await cas('7. Rien ne se perd', async function (w, A, m) {
+    var e = A.store.etat(); m.ouvrirBlessure(e, 'epaule', null, jour(3)); var t = m.nouveauTest(e); t.lignes[0].droit = '20'; e.tests.push(t); var c = m.nouvelleCompetition(); c.nom = 'X'; e.competitions.push(c); A.store.sauver(true); var brut = JSON.parse(localStorage.getItem('carnet-aw-bac')); A.store.charger(); e = A.store.etat();
+    egal([e.blessures, e.tests, e.competitions].map(function (l) { return l.length; }).join(), '1,1,1', 'au rechargement'); A.store.fusionner(brut); e = A.store.etat(); egal([e.blessures, e.tests, e.competitions].map(function (l) { return l.length; }).join(), '1,1,1', 'à une fusion, sans doublon');
+    egal(A.store.pertesDuRemplacement({ seances: [] }).map(function (p) { return p.cle; }).join(), 'blessures,tests,competitions', 'un remplacement prévient'); A.store.remplacer({ blessures: [{ id: 1 }, null], tests: [{ id: 2, date: 'x' }], competitions: [{ id: 3 }], seances: [] }); ['seance', 'suivi'].forEach(function (v) { A.app.aller(v); }); A.vues.corps.competitions(); vrai(/Sans nom/.test(T(w)), '[temoin] des données abîmées n’empêchent pas d’ouvrir');
+    var sw = await (await fetch(R + 'sw.js')).text(); vrai(/js\/vue-corps\.js/.test(sw), 'l’écran neuf marche hors ligne');
+  });
+
+  await cas('8. Sur un petit téléphone', async function (w, A, m) {
+    var e = A.store.etat(), b = m.ouvrirBlessure(e, 'coude_lateral', 'gauche', jour(90)); for (var i = 0; i < 20; i++) note(m, e, jour(i * 4), 'coude_lateral', 'gauche', i % 11, { libre: true, signes: ['fourmis'], gene: 'reduit' });
+    var c = m.nouvelleCompetition(); c.nom = 'Championnat de France'; c.date = jour(-20); c.phases = { volume: 4, force: 4, approche: 3, repos: 1 }; var t = m.nouveauTest(e); t.lignes.forEach(function (x) { x.gauche = '122,5'; x.droit = '130,25'; }); e.tests.push(t); m.poserPesee(e, jour(1), 80);
+    var ouvre = [function () { A.vues.corps.douleur(null); }, function () { A.vues.corps.blessure(b); }, function () { A.vues.corps.test(); }, function () { A.vues.corps.competition(c); }], large = [], pt = {}, pe = {};
+    for (i = 0; i < 4; i++) { ouvre[i](); await pause(80); var p = haut(w), k = p.querySelector('.panneau-corps'); if (k.scrollWidth > k.clientWidth) large.push(i);
+      p.querySelectorAll('*').forEach(function (n) { if (!n.offsetHeight) return; if ([].some.call(n.childNodes, function (x) { return x.nodeType === 3 && x.textContent.trim(); }) && parseFloat(w.getComputedStyle(n).fontSize) < 13) pt[i + n.className + n.tagName] = 1; if (n.tagName === 'BUTTON' && n.getBoundingClientRect().height < 43.5) pe[i + n.textContent] = 1; }); await ferme(w); }
+    egal(large.join(), '', 'aucun des quatre écrans ne déborde à 320 px'); egal(Object.keys(pt).join(), '', 'aucun texte sous 13 px'); egal(Object.keys(pe).join(), '', 'chaque bouton fait 44 px');
+  }, 320, 640);
+
+  await cas('9. Ce que la relecture a trouvé', async function (w, A, m) {
+    var e = A.store.etat(); async function noter(l) { A.app.aller('seance'); await tap(w, '+ Noter une douleur'); for (var x of l) await tap(w, x); await tap(w, 'Enregistrer'); await pause(250); }
+    await noter(['Coude médial', 'Droit', '3', 'Fourmillements']); await noter(['Coude médial', 'Droit', 'Pendant']); egal(e.releves.map(function (r) { return r.intensite + (r.signes || []).join(); }).join('|'), '3fourmis|null', 'la douleur du soir n’efface pas celle du matin');
+    var id = e.releves[0].id; A.app.aller('suivi'); await pause(60); var c = [].filter.call(w.document.querySelectorAll('button'), function (b) { return b.textContent === 'Corriger'; }).map(function (b) { return b; }); c[0].click(); await pause(60); if (!/3/.test((haut(w).querySelector('.echelon[aria-pressed=true]') || {}).textContent)) { await ferme(w); c = [].filter.call(w.document.querySelectorAll('button'), function (b) { return b.textContent === 'Corriger'; }); c[1].click(); await pause(60); } await tap(w, '5'); await tap(w, 'Enregistrer'); await pause(250); egal(e.releves[0].id + e.releves[0].intensite, id + '5', 'corriger garde l’identité : une fusion ne ramènera pas la fausse');
+    e.releves.length = 0; var s = m.seanceSparring(); s.date = jour(1); s.douleurs = [{ zone: 'coude_medial', cote: 'droit', intensite: 4 }]; e.seances.push(s); note(m, e, jour(0), 'coude_medial', 'droit', 7, { libre: true, quand: 'pendant' }); egal(m.questions24h(e).length, 1, 'une douleur pendant l’effort n’est pas la réponse du lendemain');
+    A.app.aller('journal'); A.app.aller('suivi'); await pause(60); vrai(!/revenue à la base/.test(w.document.body.textContent), 'et ne donne aucun verdict');
+    e.seances.length = 0; e.releves.length = 0; note(m, e, jour(90), 'coude_medial', 'droit', 2, { libre: true }); note(m, e, jour(0), 'coude_medial', 'droit', 5, { libre: true, quand: 'repos' }); A.app.aller('journal'); A.app.aller('suivi'); await pause(60); vrai(!/revenue à la base/.test(w.document.body.textContent), 'un chiffre de septembre n’est pas « la veille »');
+    var b = m.ouvrirBlessure(e, 'coude_lateral', 'droit', jour(95)), sp = function (n, c) { var x = m.seanceSparring(); x.date = jour(n); x.cote = c; e.seances.push(x); }; sp(40, 'droit'); sp(1, null); note(m, e, jour(4), 'coude_lateral', null, 3, { libre: true }); var r = m.bilanBlessure(e, b); egal(r.depuisTable + '/' + r.tableSansBras + '/' + r.sansBras, '40/1/1', 'une table et une douleur sans bras noté se disent au lieu de se taire');
+    A.vues.corps.blessure(b); await pause(80); vrai(/Table sans bras notéhier/.test(T(w)) && /sans dire quel bras/.test(T(w)), 'l’écran aussi'); await tap(w, 'Coude médial'); egal(b.zone + '/' + haut(w).querySelector('h2').textContent, 'coude_medial/Coude médial, droit', 'l’endroit d’une blessure se corrige'); await tap(w, 'Coude médial'); egal(b.zone + haut(w).querySelectorAll('.groupe')[0].querySelectorAll('[aria-pressed=true]').length, 'coude_medial1', '[temoin] et ne peut pas devenir vide'); await ferme(w);
+    m.poserPesee(e, jour(1), 78.5); egal([m.margeCategorie(e, { limite: '-80 kg', date: jour(-5) }).marge, m.margeCategorie(e, { limite: '+105', date: jour(-5) })].join(), '1.5,', '« -80 kg » est une catégorie, pas un poids négatif');
+    A.app.aller('seance'); await tap(w, '+ Noter une douleur'); await tap(w, 'Poignet'); await tap(w, '8'); await ferme(w); vrai(/Pas enregistrée/.test(w.document.querySelector('.toast').textContent), 'fermer sans enregistrer le dit'); await tap(w, '+ Noter une douleur', w.document); vrai(haut(w).querySelector('.echelon[aria-pressed=true]').textContent === '8', 'et la saisie attend'); await tap(w, 'Enregistrer'); await pause(250); await tap(w, '+ Noter une douleur', w.document); egal(haut(w).querySelectorAll('.panneau-corps [aria-pressed=true]').length, 0, '[temoin] une fois enregistrée, l’écran repart vide'); await ferme(w);
+    e.seances.length = 0; for (var i = 0; i < 15; i++) note(m, e, jour(i + 3), 'epaule', 'droit', 1, { libre: true }); A.app.aller('suivi'); await pause(60); var n = function () { return [].filter.call(w.document.querySelectorAll('button'), function (b) { return b.textContent === 'Corriger'; }).length; }, n0 = n(); await tap(w, 'Voir les', w.document); vrai(n0 === 12 && n() === e.releves.length, 'les plus anciennes restent corrigeables');
+  });
+
+  vider();
+  document.getElementById('score').textContent = bons + ' / ' + total + '  (' + R + ')';
+  document.title = bons + '/' + total + ' — corps et force';
+})();
+</script></body></html>

@@ -3,7 +3,7 @@
    est servie depuis le cache dès que le réseau manque. Aucune donnée
    d'entraînement ne passe par ici : elle ne quitte jamais le téléphone. */
 
-var CACHE = 'carnet-aw-v1.97.0';
+var CACHE = 'carnet-aw-v1.98.0';
 
 var FICHIERS = [
   './',
@@ -23,6 +23,7 @@ var FICHIERS = [
   'js/vue-recup.js',
   'js/vue-programmes.js',
   'js/vue-sparring.js',
+  'js/vue-corps.js',
   'js/vue-journal.js',
   'js/vue-exercice.js',
   'js/vue-suivi.js',

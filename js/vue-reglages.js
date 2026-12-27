@@ -107,6 +107,7 @@
               dit += ' Pesées : ' + b.peseesAjoutees + ' ajoutée(s), '
                    + b.peseesGardees + ' gardée(s).';
             }
+            if (b.suivisAjoutes) dit += ' ' + b.suivisAjoutes + ' blessure(s), test(s) ou compétition(s) ajoutés.';
             if (b.adversairesAjoutes) dit += ' ' + b.adversairesAjoutes + ' fiche(s) d’adversaire ajoutée(s).';
             A.ui.toast(dit);
           } },

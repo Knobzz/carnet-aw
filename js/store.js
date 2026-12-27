@@ -105,6 +105,10 @@
       /* MES ADVERSAIRES (1.97.0) : { id, nom, note, brasFort, style, poids }. Des
          donnees sur d'autres : elles ne quittent pas l'appareil, comme le reste. */
       adversaires: [],
+      /* 1.98.0 : { zone, debut, fin… }, { date, lignes }, { nom, date, phases }. */
+      blessures: [],
+      tests: [],
+      competitions: [],
       seances: [],
       reglages: { theme: 'auto', ecranAllume: true, notifierRepos: false,
                   /* La periode du Suivi. Un id, valide par le modele a la
@@ -160,6 +164,16 @@
     if (Array.isArray(brut.adversaires)) {
       d.adversaires = brut.adversaires.filter(function (a) { return a && a.id && typeof a.nom === 'string'; });
     }
+    ['blessures', 'tests', 'competitions'].forEach(function (k) {
+      if (!Array.isArray(brut[k])) return;
+      d[k] = brut[k].filter(function (x) {
+        if (!x || typeof x !== 'object' || !x.id) return false;
+        if (k === 'blessures') return typeof x.zone === 'string' && !!x.debut;
+        if (k === 'tests') return !!x.date && Array.isArray(x.lignes);
+        if (!x.phases || typeof x.phases !== 'object') x.phases = {};
+        return true;
+      });
+    });
     if (Array.isArray(brut.seances)) d.seances = brut.seances;
     if (brut.reglages && typeof brut.reglages === 'object') {
       d.reglages.theme = ['auto', 'clair', 'sombre'].indexOf(brut.reglages.theme) >= 0
@@ -326,7 +340,8 @@
     if (!e || typeof e !== 'object') return 0;
     var n = 0;
     ['seances', 'exercices', 'outils', 'programmes', 'routinesRecup',
-     'pesees', 'releves', 'dictionnairePerso', 'adversaires'].forEach(function (k) {
+     'pesees', 'releves', 'dictionnairePerso', 'adversaires',
+     'blessures', 'tests', 'competitions'].forEach(function (k) {
       if (Array.isArray(e[k])) n += e[k].length;
     });
     return n;
@@ -882,7 +897,8 @@
                   programmesAjoutes: 0, programmesGardes: 0,
                   exercicesAjoutes: 0, outilsAjoutes: 0,
                   fichesAjoutees: 0, fichesGardees: 0,
-                  peseesAjoutees: 0, peseesGardees: 0, adversairesAjoutes: 0 };
+                  peseesAjoutees: 0, peseesGardees: 0, adversairesAjoutes: 0,
+                  suivisAjoutes: 0, suivisGardes: 0 };
 
     function parId(liste) {
       var m = {};
@@ -931,6 +947,11 @@
       if (!r || !r.id || vusReleves[r.id]) return;
       etat.releves.push(r);
       bilan.relevesAjoutes = (bilan.relevesAjoutes || 0) + 1;
+    });
+
+    ['blessures', 'tests', 'competitions'].forEach(function (k) {
+      if (!Array.isArray(etat[k])) etat[k] = [];
+      garderLePlusFourni(etat[k], placesParId(etat[k]), entrant[k], 'suivisAjoutes', 'suivisGardes');
     });
 
     garderLePlusFourni(etat.programmes, placesParId(etat.programmes), entrant.programmes,
@@ -1076,7 +1097,8 @@
                     ['outils', 'équipement'], ['exercices', 'exercice du catalogue'],
                     ['dictionnairePerso', 'fiche du dictionnaire'],
                     ['pesees', 'pesée'], ['releves', 'relevé'],
-                    ['adversaires', 'fiche d’adversaire'],
+                    ['adversaires', 'fiche d’adversaire'], ['blessures', 'blessure'],
+                    ['tests', 'test de force'], ['competitions', 'compétition'],
                     ['routinesRecup', 'routine de récup']];
     var out = [];
     familles.forEach(function (f) {

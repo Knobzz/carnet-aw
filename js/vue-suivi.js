@@ -169,34 +169,62 @@
   /* ------------------------------------------------------------------
      2. douleurs et ce qui les a précédées
      ------------------------------------------------------------------ */
-  function blocDouleurs(e) {
+  var toutesDouleurs = false;
+
+  /* CELLES QU'ON SUIT du premier jour a la reprise. */
+  function blocBlessures(e, refaire) {
+    var f = document.createDocumentFragment(), l = A.m.blessuresTriees(e);
+    if (!l.length) return f;
+    f.appendChild(section('Tes blessures'));
+    f.appendChild(h('div', { class: 'carte' }, h('div', { class: 'carte-corps' }, l.map(function (b) {
+      var bt = h('button', { type: 'button', class: 'ligne-fait ligne-fait-bouton' }, h('span', { text: A.vues.corps.nomZone(b.zone, b.cote) }),
+        h('b', { text: b.fin ? A.m.dateCourte(b.debut).replace(/^\d+ /, '') + ', ' + A.vues.corps.duree(A.m.joursEntre(b.debut, b.fin))
+                             : 'depuis ' + A.vues.corps.duree(A.m.joursDepuis(b.debut)) }));
+      bt.addEventListener('click', function () { A.vues.corps.blessure(b, refaire); });
+      return bt;
+    }))));
+    return f;
+  }
+
+  function blocDouleurs(e, refaire) {
     var f = document.createDocumentFragment();
     f.appendChild(section('Douleurs',
       'Chaque épisode, et les 72 h qui l’ont précédé.'));
+    var btNoter = h('button', { class: 'bt bt-large', style: 'margin-bottom:10px', text: '+ Noter une douleur' });
+    btNoter.addEventListener('click', function () { A.vues.corps.douleur(null, refaire); });
+    f.appendChild(btNoter);
 
-    var eps = A.m.episodesDouleur(e);
+    var eps = A.m.momentsDouleur(e);
     if (!eps.length) {
       f.appendChild(h('div', { class: 'vide' },
         h('strong', { text: 'Aucune douleur notée' }),
-        'La ligne de douleurs est sur chaque séance, muscu comme sparring.'));
+        'Sur chaque séance, muscu comme sparring, ou avec le bouton ci-dessus un jour de repos.'));
       return f;
     }
 
     var carte = h('div', { class: 'carte' });
     var corps = h('div', { class: 'carte-corps' });
 
-    eps.slice(0, 12).forEach(function (se) {
+    (toutesDouleurs ? eps : eps.slice(0, 12)).forEach(function (ep) {
+      var se = ep.seance;
       var bloc = h('div', { class: 'episode' });
       bloc.appendChild(h('div', { class: 'episode-tete' },
-        h('b', { text: A.m.dateCourte(se.date) }),
+        h('b', { text: A.m.dateCourte(ep.date) }),
         h('span', { class: 'item-date',
-                    text: se.type === 'sparring' ? 'sparring' : (se.programmeNom || 'séance libre') })));
+                    text: !se ? 'sans séance' : se.type === 'sparring' ? 'sparring' : (se.programmeNom || 'séance libre') })));
       bloc.appendChild(h('div', { class: 'enrobe', style: 'margin:4px 0 2px' },
-        A.m.zonesVives(se.douleurs).map(function (d) {
+        ep.douleurs.map(function (d) {
           return h('span', { class: 'jeton jeton-douleur', text: A.m.texteDouleur(d) });
         })));
+      if (ep.releve) {
+        var r = ep.releve, dit = [A.m.nomDans(A.m.MOMENTS, r.quand)].concat((r.signes || []).map(function (s) { return A.m.nomDans(A.m.SIGNES, s); })).filter(Boolean);
+        if (dit.length) bloc.appendChild(h('div', { class: 'item-resume', text: dit.join(', ') }));
+        var corriger = h('button', { class: 'bt bt-petit bt-fantome', style: 'padding:0 4px', text: 'Corriger' });
+        corriger.addEventListener('click', function () { A.vues.corps.douleur(r, refaire); });
+        bloc.appendChild(corriger);
+      }
 
-      var avant = A.m.fenetreAvant(e, se.date, 72, se.id);
+      var avant = A.m.fenetreAvant(e, ep.date, 72, se && se.id);
       var zone = h('div', { class: 'fenetre72' });
       var bt = h('button', { class: 'bt bt-petit bt-fantome', style: 'padding:0 4px',
                              text: avant.length
@@ -225,7 +253,7 @@
               });
               quoi = noms.length ? noms.join(', ') : 'séance sans série validée';
             }
-            var j = A.m.joursEntre(s.date, se.date);
+            var j = A.m.joursEntre(s.date, ep.date);
             ul.appendChild(h('li', {},
               h('b', { text: (j === 0 ? 'le jour même' : 'J−' + j) + ' : ' }),
               quoi));
@@ -238,6 +266,12 @@
       bloc.appendChild(zone);
       corps.appendChild(bloc);
     });
+    /* Une douleur sans seance ne se corrige que d'ici. */
+    if (!toutesDouleurs && eps.length > 12) {
+      var btTout = h('button', { class: 'bt bt-petit bt-fantome', text: 'Voir les ' + (eps.length - 12) + ' plus anciennes' });
+      btTout.addEventListener('click', function () { toutesDouleurs = true; refaire(); });
+      corps.appendChild(btTout);
+    }
 
     carte.appendChild(corps);
     f.appendChild(carte);
@@ -777,7 +811,15 @@
 
     /* Ce à quoi on a déjà répondu aujourd'hui : on montre l'écart, qui est
        l'information, et pas seulement le chiffre du jour. */
-    var repondus = A.m.relevesTries(e).filter(function (r) { return r.date === auj; });
+    var repondus = A.m.relevesTries(e).filter(function (r) {
+      return r.date === auj && A.m.repondAuLendemain(r) && (!r.libre || veilleDe(r));
+    });
+    /* UN OU DEUX JOURS, comme la question. Sans borne, un coude a 5 aujourd'hui
+       se comparait a un 2 de septembre : « n'est pas revenue a la base ». */
+    function veilleDe(r) {
+      var l = A.m.suiviZone(e, r.zone, 0, r.cote).filter(function (p) { return p.date < auj && A.m.joursEntre(p.date, auj) <= 2; });
+      return l[l.length - 1] || null;
+    }
 
     if (!q.length && !repondus.length) return f;
 
@@ -819,8 +861,7 @@
     repondus.forEach(function (r) {
       /* La veille, telle qu'elle était : on la relit dans le suivi de la zone,
          qui mélange déjà séances et relevés. */
-      var pts = A.m.suiviZone(e, r.zone, 0, r.cote).filter(function (p) { return p.date < auj; });
-      var veille = pts.length ? pts[pts.length - 1] : null;
+      var veille = veilleDe(r);
       var ec = A.m.ecart24h(veille && veille.intensite, r.intensite);
 
       var dit;
@@ -1938,7 +1979,7 @@
     A.ui.vider(hote);
     var e = etat();
 
-    if (!e.seances.length) {
+    if (!e.seances.length && !(e.releves || []).length && !(e.blessures || []).length) {
       hote.appendChild(h('div', { class: 'vide' },
         h('strong', { text: 'Rien à recouper' }),
         'Le suivi se construit à partir de tes séances : ancienneté par exercice, douleurs et leurs 72 h, volume AW.'));
@@ -1949,6 +1990,15 @@
                                 text: 'Historique par exercice' });
     btHisto.addEventListener('click', function () { A.vues.exercice.choisir(); });
     hote.appendChild(btHisto);
+    /* Pendant une seance, l'accueil n'est pas atteignable : ces trois gestes
+       doivent aussi s'ouvrir d'ici. */
+    var deux = h('div', { class: 'grille-2', style: 'margin-bottom:12px' });
+    [['Test de force', 'test'], ['Compétitions', 'competitions']].forEach(function (x) {
+      var b = h('button', { class: 'bt', text: x[0] });
+      b.addEventListener('click', function () { A.vues.corps[x[1]](function () { rendre(hote); }); });
+      deux.appendChild(b);
+    });
+    hote.appendChild(deux);
 
     /* Refaire l'ecran sans le faire sauter : on repose la page ou elle
        etait. Un filtre qui renvoie en haut de l'onglet fait perdre ce
@@ -2008,11 +2058,12 @@
        28/10. Elle repond a « qu'est-ce que je peux refaire aujourd'hui »,
        qui se pose APRES avoir vu ce qu'on travaille — pas avant. */
     hote.appendChild(blocSollicitation(e));
+    hote.appendChild(blocBlessures(e, refaire));
     hote.appendChild(blocPentes(e));
     hote.appendChild(blocStructures(e));
-    hote.appendChild(blocDouleurs(e));
+    hote.appendChild(blocDouleurs(e, refaire));
   }
 
   A.vues = A.vues || {};
-  A.vues.suivi = { rendre: rendre, titre: function () { return 'Suivi'; } };
+  A.vues.suivi = { rendre: rendre, lendemain: blocVingtQuatre, titre: function () { return 'Suivi'; } };
 })(window.App || (window.App = {}));
