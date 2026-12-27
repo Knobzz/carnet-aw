@@ -1650,6 +1650,16 @@
             return fen.fetch(f).then(function (r) { return r.ok ? null : f; },
                                      function () { return f; });
           })).then(function (ratees) {
+            /* 41 DEMANDES D'UN COUP : le serveur local en refuse parfois, et une
+               connexion refusee passait pour un fichier absent (27/12). On
+               redemande celles-la UNE PAR UNE ; un vrai absent reste rouge. */
+            return ratees.filter(Boolean).reduce(function (suite, f) {
+              return suite.then(function (l) {
+                return fen.fetch(f).then(function (r) { return r.ok ? l : l.concat(f); },
+                                         function () { return l.concat(f); });
+              });
+            }, Promise.resolve([]));
+          }).then(function (ratees) {
             v.egal(ratees.filter(Boolean).join(', '), '',
                    'et les ' + fichiers.length + ' existent vraiment dans le dépôt');
           });

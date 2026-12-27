@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Épreuve — le sparring</title>
+<!-- 1.97.0, 2026-12-27. Bac à sable seulement (clé carnet-aw-bac).
+     Chute : ?racine=../_avant_sparring/ (la 1.96.0).
+     Le cas 1 compare le carnet avant/après : git archive eafbd36 | tar -x -C _avant_sparring -->
+<style>
+ body{font:14px/1.5 system-ui,sans-serif;margin:0;padding:14px;background:#111;color:#eee}
+ h1{font-size:17px;margin:0} h2{font-size:14px;margin:14px 0 4px}
+ .l{font:12.5px ui-monospace,monospace;white-space:pre-wrap}.ok{color:#7ee08a}.ko{color:#ff8d8d}
+ iframe{position:fixed;left:0;top:0;border:0;opacity:0;pointer-events:none}
+</style></head><body>
+<h1>Le sparring, tour par tour</h1><p id="score">en cours…</p><div id="s"></div>
+<script>
+(async function () {
+  'use strict';
+  var S = document.getElementById('s'), bons = 0, total = 0;
+  var q = /[?&]racine=([^&]+)/.exec(location.search), R = '../';
+  if (q && /^\.\.\/[A-Za-z0-9_\-]+\/$/.test(decodeURIComponent(q[1]))) R = decodeURIComponent(q[1]);
+  function ligne(c, t) { var d = document.createElement('div'); d.className = 'l ' + c; d.textContent = t; S.appendChild(d); }
+  function egal(o, a, t) { total++; var ok = String(o) === String(a); if (ok) bons++;
+    ligne(ok ? 'ok' : 'ko', (ok ? '✓ ' : '✗ ') + t + (ok ? '' : '\n    attendu ' + a + ' · obtenu ' + o)); }
+  function vrai(o, t) { egal(!!o, true, t); }
+  function pause(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function vider() { ['', '-filet', '-illisible'].forEach(function (x) { localStorage.removeItem('carnet-aw-bac' + x); }); }
+  async function monter(racine, l, h2) {
+    var r = await fetch(racine + 'index.html?t=' + Date.now()); if (!r.ok) return null;
+    var h = (await r.text()).replace(/\?v=[^"'&]*/g, '?v=' + Date.now() + Math.random())
+      .replace(/<head([^>]*)>/i, '<head$1><style>html{scrollbar-width:none}</style><base href="' + racine + '"><scr' + 'ipt>window.__BAC_A_SABLE=1;</scr' + 'ipt>');
+    var f = document.createElement('iframe'); f.style.width = (l || 390) + 'px'; f.style.height = (h2 || 844) + 'px'; document.body.appendChild(f);
+    await new Promise(function (r) { f.onload = r; f.srcdoc = h; }); await pause(200); f.onload = null; return f;
+  }
+  async function cas(titre, corps, l, h2) {
+    var h = document.createElement('h2'); h.textContent = titre; S.appendChild(h); vider();
+    var f = await monter(R, l, h2);
+    try { await corps(f.contentWindow, f.contentWindow.App, f.contentWindow.App.m); }
+    catch (e) { total++; ligne('ko', '✗ CE CAS A PLANTÉ : ' + e.message); }
+    f.remove(); await pause(300);
+  }
+  function haut(w) { return [].slice.call(w.document.querySelectorAll('.popo, .panneau')).pop() || w.document; }
+  function bt(w, t, ou) { return [].filter.call((ou || haut(w)).querySelectorAll('button'), function (b) { return b.offsetHeight && b.textContent.trim().indexOf(t) === 0; })[0]; }
+  function T(w) { return w.document.querySelector('.tours'); }
+  function tap(w, t) { var b = bt(w, t, T(w)); if (!b) throw new Error('pas de bouton « ' + t + ' »'); b.click(); }
+  function sparrings(A) { return A.store.etat().seances.filter(function (s) { return s.type === 'sparring'; }); }
+  function sp(m, date, tours, x) { var s = m.seanceSparring(); s.date = date; Object.assign(s, x || {}); s.tours = tours.map(function (t, i) { return Object.assign({ id: 't' + date + i, resultat: 'perdu', cote: null, avec: '', style: '', fin: '', depart: '', fautes: [], epaule: false }, t); }); return s; }
+  function jour(n) { var d = new Date(); d.setDate(d.getDate() - n); var z = function (x) { return (x < 10 ? '0' : '') + x; }; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); }
+  async function neuf(w, A) { A.app.aller('seance'); await pause(60); bt(w, '+ Noter un sparring', w.document).click(); await pause(150); }
+
+  /* ---- 1 ---- */
+  var t1 = document.createElement('h2'); t1.textContent = '1. Tes sparrings d’avant restent les mêmes'; S.appendChild(t1); vider();
+  var av = await monter('../_avant_sparring/');
+  if (!av || !av.contentWindow.App) { ligne('', '[temoin] la 1.96.0 n’est pas montée : CE CAS N’EST PAS JOUÉ'); if (av) av.remove(); }
+  else {
+    var A0 = av.contentWindow.App, e0 = A0.store.vide(), k;
+    for (k = 40; k > 0; k--) { var s0 = A0.m.seanceSparring(); s0.date = jour(k); s0.cote = k % 2 ? 'droit' : 'deux'; s0.style = 'hook'; s0.rounds = k; s0.partenaires = 'Marc, Julien'; s0.ressenti = 'r' + k; s0.douleurs = [{ zone: 'poignet', cote: 'droit', intensite: 3 }]; e0.seances.push(s0); }
+    A0.store.remplacer(e0); A0.store.sauver(true); await pause(150);
+    var photo = function (x) { var o = JSON.parse(JSON.stringify(x)); ['rev', 'revA', 'modifieA', 'chrono', 'adversaires'].forEach(function (c) { delete o[c]; }); return JSON.stringify(o); };
+    var avant = photo(A0.store.etat()), st0 = JSON.stringify(A0.m.statsSparring(A0.store.etat(), 90)); av.remove(); await pause(300);
+    var ap = await monter(R), A1 = ap.contentWindow.App;
+    ['seance', 'journal', 'suivi', 'reglages'].forEach(function (v) { A1.app.aller(v); });
+    A1.store.sauver(true); await pause(150); ap.remove(); await pause(300);
+    ap = await monter(R); egal(photo(ap.contentWindow.App.store.etat()) === avant, true, 'quarante sparrings écrits en 1.96.0 se relisent à l’identique');
+    egal(JSON.stringify(ap.contentWindow.App.m.statsSparring(ap.contentWindow.App.store.etat(), 90)), st0, 'et leurs comptes n’ont pas bougé'); ap.remove(); await pause(300);
+  }
+
+  await cas('2. Trois appuis par tour', async function (w, A, m) {
+    await neuf(w, A); tap(w, 'Perdu'); var s = sparrings(A)[0];
+    egal(s.tours.length, 1, '« Perdu » enregistre le tour tout de suite');
+    egal(JSON.parse(localStorage.getItem('carnet-aw-bac')).seances[0].tours.length, 1, '[temoin] il est sur le disque : un écran qui s’éteint ne perd rien');
+    tap(w, 'Poignet'); tap(w, 'Droit'); var c = T(w).querySelector('input'); c.value = 'Marc'; bt(w, 'Ajouter', T(w)).click(); await pause(40);
+    egal([s.tours[0].fin, s.tours[0].cote, s.tours[0].avec].join(), 'poignet,droit,Marc', 'ce qui a lâché, le bras et l’adversaire');
+    egal(m.partenairesDuSparring(s).join() + '/' + s.partenaires, 'Marc/', 'le nom compte comme partenaire, sans écrire dans ta ligne « Partenaires »');
+    var y = bt(w, 'Tour suivant', T(w)).getBoundingClientRect().bottom - T(w).querySelector('.tour-resultats').getBoundingClientRect().top;
+    vrai(y < 640, 'du résultat à « Tour suivant », ça tient sur un écran : ' + Math.round(y) + ' px');
+    tap(w, 'Tour suivant'); tap(w, 'Perdu'); tap(w, 'Bras ouvert');
+    y = bt(w, 'Tour suivant', T(w)).getBoundingClientRect().bottom - T(w).querySelector('.tour-resultats').getBoundingClientRect().top; vrai(y < 260, 'et dès le deuxième, les trois boutons se touchent presque : ' + Math.round(y) + ' px'); tap(w, 'Tour suivant');
+    egal(s.tours.map(function (t) { return t.fin + ' ' + t.cote + ' ' + t.avec; }).join(' | '), 'poignet droit Marc | ouvert droit Marc', 'le second tour : trois appuis, il garde le bras et l’adversaire');
+    tap(w, 'Gagné'); tap(w, 'Hook'); egal(s.tours[2].fin, 'hook', 'un tour gagné dit comment');
+    tap(w, 'Perdu'); egal(s.tours.length + '/' + s.tours[2].resultat + '/' + s.tours[2].fin, '3/perdu/', 'changer d’avis corrige le tour, sans garder « hook » comme ce qui a lâché');
+    tap(w, 'Style, départ'); tap(w, 'Sangle'); tap(w, 'Coude levé'); tap(w, 'Épaule passée'); egal(JSON.stringify([s.tours[2].depart, s.tours[2].fautes, s.tours[2].epaule]), '["sangle",["coude"],true]', 'départ, fautes et épaule');
+    tap(w, 'Tour suivant'); T(w).querySelectorAll('.tour')[0].click(); tap(w, 'Supprimer ce tour'); tap(w, 'Appuyer encore'); egal(s.tours.map(function (t) { return t.fin; }).join(), 'ouvert,', 'un tour se rouvre et se supprime');
+    vrai(/2 perdus/.test(T(w).textContent), 'le bilan du soir se tient à jour');
+    bt(w, 'Enregistrer').click(); await pause(300); vrai(bt(w, 'Reprendre le sparring du jour', w.document), 'on y revient depuis Séance'); bt(w, 'Reprendre le sparring', w.document).click(); await pause(250);
+    var r = T(w).getBoundingClientRect(); vrai(r.top >= 0 && r.top < 422, 'et on tombe sur les tours'); tap(w, 'Sans décision'); egal(s.tours.length, 3, '[temoin] c’est le même sparring'); bt(w, 'Fermer').click(); await pause(300);
+    A.app.aller('journal'); await pause(80); vrai(/bras droit · Marc · 2 perdus, 1 sans décision/.test(w.document.body.textContent), 'le Journal dit le bras, l’adversaire et le bilan');
+  });
+
+  await cas('3. Rien d’écrit ne se perd, rien de vide ne reste', async function (w, A, m) {
+    await neuf(w, A); bt(w, '✕').click(); await pause(300); egal(sparrings(A).length, 0, '[temoin] ouvert par erreur : il disparaît');
+    await neuf(w, A); tap(w, 'Gagné'); bt(w, '✕').click(); await pause(300); egal(sparrings(A).length, 1, 'un seul tour noté suffit à le garder');
+    await neuf(w, A); bt(w, 'À fond').click(); bt(w, '✕').click(); await pause(300); egal(sparrings(A).length, 2, 'l’intensité seule aussi');
+    await neuf(w, A); bt(w, 'Non').click(); bt(w, '✕').click(); await pause(300); egal(sparrings(A)[2] && sparrings(A)[2].echauffe, false, 'et « pas échauffé » n’est pas « rien »');
+  });
+
+  await cas('4. Un adversaire a sa fiche', async function (w, A, m) {
+    var e = A.store.vide(); e.seances = [sp(m, jour(9), [{ avec: 'Marc', cote: 'droit', resultat: 'gagne', fin: 'toproll', style: 'toproll' }, { avec: 'marc', cote: 'droit', style: 'hook' }, { avec: 'Julien', cote: 'gauche' }], { partenaires: 'Marc, Julien' })]; A.store.remplacer(e);
+    A.vues.sparring.adversaire('Marc'); await pause(150); vrai(/Bras droit1 gagné, 1 perdu/.test(haut(w).textContent) && /En hook1 perdu/.test(haut(w).textContent), 'son bilan, par bras et par style (« marc » et « Marc » sont le même)');
+    egal(A.store.etat().adversaires.length, 0, '[temoin] regarder ne crée pas de fiche');
+    var n = haut(w).querySelector('textarea'); n.value = 'Partir vite'; n.dispatchEvent(new w.Event('input')); bt(w, 'Fermer').click(); await pause(300);
+    egal(A.store.etat().adversaires.map(function (a) { return a.nom + ':' + a.note; }).join(), 'Marc:Partir vite', 'écrire la crée');
+    await neuf(w, A); tap(w, 'Perdu'); tap(w, 'Marc'); vrai(/Partir vite/.test(T(w).textContent), 'sa note se relit en choisissant son nom'); bt(w, 'Enregistrer').click(); await pause(300);
+    A.vues.sparring.adversaire('Marc'); await pause(120); var c = haut(w).querySelectorAll('input'); c = c[c.length - 1]; c.value = 'Marc D.'; bt(w, 'Renommer').click(); await pause(300); e = A.store.etat();
+    egal(e.adversaires[0].nom + '/' + e.seances[0].partenaires + '/' + e.seances[0].tours[1].avec, 'Marc D./Marc D., Julien/Marc D.', 'le renommer suit partout');
+    egal(m.adversaires(e).map(function (a) { return a.nom + a.tours.length; }).sort().join(), 'Julien1,Marc D.3', 'son bilan reste entier');
+    e.adversaires.push({ id: 'j', nom: 'Julien', note: 'x' }); egal(m.renommerAdversaire(e, 'Marc D.', 'julien'), false, 'deux fiches ne se fondent pas en silence');
+  });
+
+  await cas('5. Où ça lâche', async function (w, A, m) {
+    var e = A.store.vide(), p = m.programme('P'); p.exercices = [m.exerciceProgramme({ nom: 'Cup', forces: ['cupping'], muscles: ['fcr'], series: [{}, {}, {}] })]; e.programmes = [p];
+    var mu = m.seanceMuscu(p); mu.date = jour(3); mu.exercices[0].series.forEach(function (s) { s.faite = true; s.repsReel = '8'; s.chargeReel = '20'; });
+    e.seances = [mu, sp(m, jour(5), [{ cote: 'droit', fin: 'poignet' }, { cote: 'droit', fin: 'poignet' }, { cote: 'droit', fin: 'souffle' }, { cote: 'droit' }, { cote: 'gauche', fin: 'ouvert', depart: 'sangle' }, { cote: 'droit', resultat: 'gagne', fin: 'hook', depart: 'libre', fautes: ['coude', 'depart'], epaule: true }], { intensite: 'fond', dureeMin: 75, echauffe: true }),
+      sp(m, jour(200), [{ cote: 'droit', fin: 'doigts' }], { dureeMin: 300 })]; A.store.remplacer(e);
+    var r = m.ouCaLache(e, 90); egal(JSON.stringify(r.droit), '{"perdus":4,"dits":3,"par":{"poignet":2,"souffle":1}}', 'les tours perdus, par bras, sur la période'); egal(r.gauche.perdus, 1, 'le gauche à part');
+    A.app.aller('suivi'); await pause(80); [].filter.call(w.document.querySelectorAll('.sous-onglet'), function (b) { return b.textContent === 'Sparring'; })[0].click(); await pause(100); var t = w.document.body.textContent;
+    vrai(/Bras droit : 4 tours perdus/.test(t) && /Poignet2 sur 3/.test(t) && /1 sans précision/.test(t), 'l’écran dit la même chose, et ce qui manque');
+    vrai(/En séance : 3 séries de cupping, bras non noté/.test(t), 'les séries de cupping sont à côté du poignet, et leur bras inconnu est dit'); vrai(/En séance, bras gauche : 0 série de back pressure/.test(t), 'et un zéro se voit');
+    vrai(/À fond, bras droitil y a 5 jours/.test(t) && /À fond, bras gaucheil y a 5 jours/.test(t), 'le délai depuis la dernière table à fond, par bras'); vrai(/La plus longue75 min/.test(t), '[temoin] la période borne : 300 min, il y a 200 jours, ne compte pas');
+    vrai(/En sangle1 sur 2/.test(t) && /Épaule devant la main1 fois/.test(t) && /1 faux départ, 1 coude levé/.test(t) && /Échauffé avant1 fois sur 1/.test(t), 'sangle, épaule, fautes, échauffement');
+    egal(m.statsSparring(e, 90).rounds, 6, 'six tours notés font six rounds, même sans remplir la case');
+  });
+
+  await cas('6. Les fiches survivent à tout', async function (w, A, m) {
+    var e = A.store.etat(); e.adversaires.push({ id: 'a1', nom: 'Marc', note: 'ici' }); A.store.sauver(true); var brut = JSON.parse(localStorage.getItem('carnet-aw-bac'));
+    A.store.charger(); egal(A.store.etat().adversaires.length, 1, 'au rechargement');
+    A.store.fusionner({ versionDonnees: brut.versionDonnees, seances: [], adversaires: [{ id: 'b1', nom: 'marc', note: 'là-bas', poids: '85' }, { id: 'b2', nom: 'Léo', note: 'l' }] });
+    egal(A.store.etat().adversaires.map(function (a) { return a.nom + ':' + a.note + ':' + (a.poids || ''); }).join(' '), 'Marc:ici:85 Léo:l:', 'à une fusion : pas de doublon, rien d’écrasé');
+    vrai(A.store.pertesDuRemplacement({ seances: [] }).some(function (p) { return p.cle === 'adversaires'; }), 'et un remplacement prévient qu’il les emporte');
+  });
+
+  await cas('7. Sur un petit téléphone', async function (w, A, m) {
+    await neuf(w, A); tap(w, 'Perdu'); var c = T(w).querySelector('input'); c.value = 'Jean-Christophe Delaplace'; bt(w, 'Ajouter', T(w)).click(); await pause(30); tap(w, 'Bras ouvert'); tap(w, 'Style, départ'); await pause(40);
+    var pan = haut(w).querySelector('.panneau-corps'); vrai(pan.scrollWidth <= pan.clientWidth, 'rien ne déborde à 320 px');
+    var pt = {}, pe = {}; T(w).querySelectorAll('*').forEach(function (n) { if (!n.offsetHeight) return; if ([].some.call(n.childNodes, function (x) { return x.nodeType === 3 && x.textContent.trim(); }) && parseFloat(w.getComputedStyle(n).fontSize) < 13) pt[n.className || n.tagName] = 1; if (n.tagName === 'BUTTON' && n.getBoundingClientRect().height < 43.5) pe[n.textContent] = 1; });
+    egal(Object.keys(pt).join(), '', 'aucun texte sous 13 px'); egal(Object.keys(pe).join(), '', 'chaque bouton fait 44 px');
+  }, 320, 640);
+
+  await cas('8. Ce que la relecture a trouvé', async function (w, A, m) {
+    await neuf(w, A); tap(w, 'Perdu'); bt(w, '✕').click(); await pause(300); vrai(bt(w, 'Reprendre le sparring', w.document), 'fermé par la croix, on peut le reprendre'); bt(w, 'Reprendre le sparring', w.document).click(); await pause(200);
+    var s = sparrings(A)[0], c; T(w).querySelector('.tour').click(); c = T(w).querySelector('input'); c.value = 'Marc'; c.dispatchEvent(new w.Event('input')); tap(w, 'Tour suivant'); egal(s.tours[0].avec, 'Marc', 'un nom tapé sans « Ajouter » est gardé');
+    tap(w, 'Perdu'); c = T(w).querySelector('input'); c.value = 'Paul'; c.dispatchEvent(new w.Event('input')); bt(w, 'Ajouter', T(w)).click(); tap(w, 'Marc'); egal(m.adversaires(A.store.etat()).map(function (a) { return a.nom; }).join(), 'Marc', 'un nom corrigé ne laisse pas de fantôme');
+    c = T(w).querySelector('input'); c.value = 'Un nom vraiment très très long'; c.dispatchEvent(new w.Event('input')); bt(w, 'Ajouter', T(w)).click(); tap(w, 'Un nom vraiment'); egal(s.tours[1].avec, '', 'un nom très long se retire comme les autres');
+    var D = w.Date.now; w.Date.now = function () { return D() + 120000; }; tap(w, 'Gagné'); w.Date.now = D; egal(s.tours.map(function (t) { return t.resultat; }).join(), 'perdu,perdu,gagne', 'téléphone repris deux minutes après : un nouveau tour, pas une correction'); bt(w, 'Fermer').click(); await pause(300);
+
+    var e = A.store.vide(); e.seances = [sp(m, jour(2), [{ avec: 'Иван' }, { avec: '' }, { avec: 'Marc L.' }], { partenaires: 'Marc (90 kg), 85 kg, très fort' }), sp(m, jour(1), [{ avec: 'Marc', cote: 'gauche', style: 'toproll', intensite: 1 }], { style: 'hook', intensite: 'fond' }), sp(m, jour(0), [], { intensite: 'fond' })]; A.store.remplacer(e); e = A.store.etat();
+    m.renommerAdversaire(e, 'Иван', 'Ivan'); egal(e.seances[0].tours.map(function (t) { return t.avec; }).join('|'), 'Ivan||Marc L.', 'renommer « Иван » ne touche pas les tours sans adversaire');
+    egal(m.adversaires(e).map(function (a) { return a.nom; }).sort().join(), 'Ivan,Marc,Marc L.', '« Marc (90 kg) » est Marc ; « 85 kg » et « très fort » ne sont personne');
+    A.vues.sparring.adversaire('Marc L.'); await pause(100); c = haut(w).querySelectorAll('input'); c = c[c.length - 1]; c.value = 'Marc'; bt(w, 'Renommer').click(); await pause(60); vrai(/même personne/.test(haut(w).textContent) && e.seances[0].tours[2].avec === 'Marc L.', 'réunir deux noms demande d’abord'); bt(w, 'Annuler').click(); await pause(60); bt(w, 'Fermer').click(); await pause(300);
+    var d = m.stylesDeclares(e, 90).parStyle; egal(d.hook + '/' + d.toproll, '1/1', 'un tour en toproll n’est pas « zéro en toproll »'); egal(m.coteDuSparring(e.seances[1]) + m.roundsDuSparring(e.seances[1]), 'gauche1', 'le bras et les rounds des tours sont connus partout');
+    egal(m.faitsDeTable(e, 90).fond[''], 0, '« à fond » sans bras noté n’est pas oublié');
+    var p = m.programme('P'), X = function (c) { return m.exerciceProgramme({ nom: 'Cup', cote: c, forces: ['cupping'], muscles: ['fcr'], series: [{}, {}] }); }; p.exercices = [X('gauche'), X('droit'), X(null)]; var mu = m.seanceMuscu(p); mu.exercices.forEach(function (x, i) { x.series.forEach(function (y, j) { y.faite = i !== 1 || !j; }); }); e.seances.push(mu);
+    var f = m.seriesEnFace(e, 'poignet', 90, 'droit'); egal(f.series + '/' + f.sansBras, '1/2', 'sous « Bras droit », seulement les séries du droit');
+    A.vues.seance.lancer(null); await pause(60); var pt = w.document.createElement('button'); pt.className = 'point fait'; w.document.body.appendChild(pt); egal(w.getComputedStyle(pt).display, 'grid', '[temoin] les points de la séance gardent leur dessin');
+  });
+
+  vider();
+  document.getElementById('score').textContent = bons + ' / ' + total + '  (' + R + ')';
+  document.title = bons + '/' + total + ' — le sparring';
+})();
+</script></body></html>

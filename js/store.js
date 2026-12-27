@@ -102,6 +102,9 @@
          une 1.51 relit sans broncher une sauvegarde qui les porte, elle les
          ignore. C'est la garantie de retour arriere. */
       pesees: [],
+      /* MES ADVERSAIRES (1.97.0) : { id, nom, note, brasFort, style, poids }. Des
+         donnees sur d'autres : elles ne quittent pas l'appareil, comme le reste. */
+      adversaires: [],
       seances: [],
       reglages: { theme: 'auto', ecranAllume: true, notifierRepos: false,
                   /* La periode du Suivi. Un id, valide par le modele a la
@@ -154,6 +157,9 @@
        est une liste blanche, et la fonctionnalite marche tant qu'on ne
        recharge pas. Un controle du banc rejoue le cycle complet. */
     if (Array.isArray(brut.pesees)) d.pesees = brut.pesees;
+    if (Array.isArray(brut.adversaires)) {
+      d.adversaires = brut.adversaires.filter(function (a) { return a && a.id && typeof a.nom === 'string'; });
+    }
     if (Array.isArray(brut.seances)) d.seances = brut.seances;
     if (brut.reglages && typeof brut.reglages === 'object') {
       d.reglages.theme = ['auto', 'clair', 'sombre'].indexOf(brut.reglages.theme) >= 0
@@ -320,7 +326,7 @@
     if (!e || typeof e !== 'object') return 0;
     var n = 0;
     ['seances', 'exercices', 'outils', 'programmes', 'routinesRecup',
-     'pesees', 'releves', 'dictionnairePerso'].forEach(function (k) {
+     'pesees', 'releves', 'dictionnairePerso', 'adversaires'].forEach(function (k) {
       if (Array.isArray(e[k])) n += e[k].length;
     });
     return n;
@@ -876,7 +882,7 @@
                   programmesAjoutes: 0, programmesGardes: 0,
                   exercicesAjoutes: 0, outilsAjoutes: 0,
                   fichesAjoutees: 0, fichesGardees: 0,
-                  peseesAjoutees: 0, peseesGardees: 0 };
+                  peseesAjoutees: 0, peseesGardees: 0, adversairesAjoutes: 0 };
 
     function parId(liste) {
       var m = {};
@@ -970,6 +976,16 @@
       bilan.fichesAjoutees += 1;
     });
 
+    /* LES ADVERSAIRES, ET LE NOM TRANCHE : deux appareils ont pu ouvrir chacun
+       une fiche « Marc ». Celle d'ici gagne ; ce qu'elle n'a pas, elle le prend. */
+    if (!Array.isArray(etat.adversaires)) etat.adversaires = [];
+    entrant.adversaires.forEach(function (a) {
+      var ici = etat.adversaires.filter(function (x) { return x.id === a.id; })[0]
+             || (A.m && A.m.ficheAdversaire(etat, a.nom));
+      if (!ici) { etat.adversaires.push(a); bilan.adversairesAjoutes += 1; return; }
+      ['note', 'brasFort', 'style', 'poids'].forEach(function (k) { if (!ici[k] && a[k]) ici[k] = a[k]; });
+    });
+
     /* MES PESEES, MEME REGLE. Sans ce bloc, importer une sauvegarde
        garderait les pesees d'ici et perdrait les siennes — la moitie que
        `normaliser` ne rattrape pas, parce qu'elle ne garde que ce qui est
@@ -1060,6 +1076,7 @@
                     ['outils', 'équipement'], ['exercices', 'exercice du catalogue'],
                     ['dictionnairePerso', 'fiche du dictionnaire'],
                     ['pesees', 'pesée'], ['releves', 'relevé'],
+                    ['adversaires', 'fiche d’adversaire'],
                     ['routinesRecup', 'routine de récup']];
     var out = [];
     familles.forEach(function (f) {

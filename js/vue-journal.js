@@ -219,8 +219,11 @@
     if (se.rounds) r.push(se.rounds + ' rounds');
     if (se.dureeMin) r.push(se.dureeMin + ' min');
     if (se.style) r.push(A.m.nomStyle(se.style));
-    if (se.cote) r.push('bras ' + A.m.nomCote(se.cote).toLowerCase());
-    if (se.partenaires) r.push(se.partenaires);
+    var cote = A.m.coteDuSparring(se), qui = A.m.partenairesDuSparring(se);
+    if (cote) r.push(cote === 'deux' ? 'les deux bras' : 'bras ' + A.m.nomCote(cote).toLowerCase());
+    if (qui.length) r.push(qui.join(', '));
+    var bilan = A.m.texteBilan(A.m.bilanTours(A.m.toursDe(se)));
+    if (bilan) r.push(bilan);
     if (r.length) it.appendChild(h('div', { class: 'item-resume', text: r.join(' · ') }));
     if (se.technique) it.appendChild(h('div', { class: 'item-resume', text: se.technique }));
 

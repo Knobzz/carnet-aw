@@ -210,9 +210,9 @@
           avant.forEach(function (s) {
             var quoi;
             if (s.type === 'sparring') {
-              quoi = 'Sparring' + (s.rounds ? ' · ' + s.rounds + ' rounds' : '')
+              quoi = 'Sparring' + (A.m.roundsDuSparring(s) ? ' · ' + A.m.roundsDuSparring(s) + ' rounds' : '')
                    + (s.style ? ' · ' + A.m.nomStyle(s.style) : '')
-                   + (s.cote ? ' · ' + A.m.nomCote(s.cote) : '');
+                   + (A.m.coteDuSparring(s) ? ' · ' + A.m.nomCote(A.m.coteDuSparring(s)) : '');
             } else {
               /* Le côté de chaque exercice est dit ici : c'est la question
                  que pose un épisode de douleur — « est-ce CE bras qui a
@@ -1815,6 +1815,88 @@
   }
 
   /* ------------------------------------------------------------------
+     OU CA LACHE (1.97.0)
+
+     Ce qui a cede dans les tours perdus, bras par bras, et sous chaque ligne les
+     series qui travaillent la meme chose sur la MEME periode. Deux faits cote a
+     cote : le carnet ne dit pas que l'un explique l'autre.
+     ------------------------------------------------------------------ */
+  function blocLache(e, periode) {
+    var jours = A.m.joursDeLaFenetre(periode.semaines), r = A.m.ouCaLache(e, jours);
+    var f = document.createDocumentFragment();
+    f.appendChild(section('Où ça lâche — ' + periode.nom));
+    function ditFace(x, cote) {
+      function nb(n) { return n + (n > 1 ? ' séries' : ' série') + ' de ' + x.nom; }
+      if (!cote) return 'En séance : ' + nb(x.series);
+      if (!x.series && x.sansBras) return 'En séance : ' + nb(x.sansBras) + ', bras non noté';
+      return 'En séance, bras ' + cote + ' : ' + nb(x.series) + (x.sansBras ? ', plus ' + x.sansBras + ' sans bras noté' : '');
+    }
+    var perdus = r.gauche.perdus + r.droit.perdus + r[''].perdus;
+    if (!perdus) {
+      f.appendChild(h('div', { class: 'vide' }, h('strong', { text: 'Aucun tour perdu noté' }),
+        'Dans la fiche d’un sparring, « Tes tours » : « Perdu », puis ce qui a lâché.'));
+      return f;
+    }
+    [['droit', 'Bras droit'], ['gauche', 'Bras gauche'], ['', 'Bras non noté']].forEach(function (c) {
+      var x = r[c[0]];
+      if (!x.perdus) return;
+      var corps = h('div', { class: 'carte-corps' }, h('h3', { class: 'lache-titre',
+        text: c[1] + ' : ' + x.perdus + (x.perdus > 1 ? ' tours perdus' : ' tour perdu') }));
+      if (!x.dits) corps.appendChild(h('p', { class: 'note-exclus', text: 'Aucun ne dit ce qui a lâché.' }));
+      A.m.LACHES.filter(function (l) { return x.par[l.id]; })
+        .sort(function (a, b) { return x.par[b.id] - x.par[a.id]; }).forEach(function (l) {
+          var face = A.m.seriesEnFace(e, l.id, jours, c[0]);
+          corps.appendChild(h('div', { class: 'lache' },
+            h('div', { class: 'ligne-fait' }, h('span', { text: l.nom }), h('b', { text: x.par[l.id] + ' sur ' + x.dits })),
+            h('div', { class: 'barre-piste' }, h('i', { class: 'gen', style: 'width:' + (x.par[l.id] / x.dits * 100) + '%' })),
+            face ? h('small', { text: ditFace(face, c[0]) }) : null));
+        });
+      if (x.dits && x.dits < x.perdus) {
+        corps.appendChild(h('p', { class: 'note-exclus', text: (x.perdus - x.dits) + ' sans précision.' }));
+      }
+      f.appendChild(h('div', { class: 'carte' }, corps));
+    });
+    return f;
+  }
+
+  /* CE QUE LA TABLE A DONNE : des faits, et seulement ceux qui existent. */
+  function blocTable(e, periode, refaire) {
+    var t = A.m.faitsDeTable(e, A.m.joursDeLaFenetre(periode.semaines));
+    var f = document.createDocumentFragment(), l = [];
+    function ilYA(j) { return j === 0 ? 'aujourd’hui' : j === 1 ? 'hier' : 'il y a ' + j + ' jours'; }
+    if (t.tours) l.push(['Tes tours', A.m.texteBilan(t.bilan)]);
+    if (t.fond.droit != null) l.push(['À fond, bras droit', ilYA(t.fond.droit)]);
+    if (t.fond.gauche != null) l.push(['À fond, bras gauche', ilYA(t.fond.gauche)]);
+    if (t.fond[''] != null) l.push(['À fond, bras non noté', ilYA(t.fond[''])]);
+    if (t.plusLongue) l.push(['La plus longue', t.plusLongue.minutes + ' min, ' + A.m.dateCourte(t.plusLongue.date).replace(/ \d{4}$/, '')]);
+    if (t.sangle) l.push(['En sangle', t.sangle + ' sur ' + t.departs + (t.departs > 1 ? ' départs notés' : ' départ noté')]);
+    if (t.epaule) l.push(['Épaule devant la main', t.epaule + ' fois']);
+    var fautes = A.m.FAUTES.filter(function (x) { return t.fautes[x.id]; }).map(function (x) {
+      return t.fautes[x.id] + ' ' + x.nb[t.fautes[x.id] > 1 ? 1 : 0];
+    });
+    if (fautes.length) l.push(['Fautes', fautes.join(', ')]);
+    if (t.echauffementDit) l.push(['Échauffé avant', t.echauffes + ' fois sur ' + t.echauffementDit]);
+    if (l.length) {
+      f.appendChild(section('Ta table — ' + periode.nom));
+      f.appendChild(h('div', { class: 'carte' }, h('div', { class: 'carte-corps' }, l.map(function (x) {
+        return h('div', { class: 'ligne-fait' }, h('span', { text: x[0] }), h('b', { text: x[1] }));
+      }))));
+    }
+
+    var a = A.m.adversaires(e);
+    if (a.length) {
+      f.appendChild(section('Tes adversaires', 'Depuis le début. Touche un nom pour sa fiche.'));
+      f.appendChild(h('div', { class: 'carte' }, h('div', { class: 'carte-corps' }, a.map(function (x) {
+        var b = h('button', { type: 'button', class: 'ligne-fait ligne-fait-bouton' }, h('span', { text: x.nom }),
+          h('b', { text: A.m.texteBilan(A.m.bilanTours(x.tours)) || (x.derniere ? A.m.dateCourte(x.derniere) : 'sa fiche') }));
+        b.addEventListener('click', function () { A.vues.sparring.adversaire(x.nom, refaire); });
+        return b;
+      }))));
+    }
+    return f;
+  }
+
+  /* ------------------------------------------------------------------
      LES TROIS SOUS-ONGLETS
 
      MB, 28/10 : « une séparation nette entre Suivi des séances, suivi de la
@@ -1893,6 +1975,8 @@
 
     if (sousOngletChoisi === 'sparring') {
       hote.appendChild(h('div', { class: 'portee', text: 'Sparrings notés seulement.' }));
+      hote.appendChild(blocLache(e, periode));
+      hote.appendChild(blocTable(e, periode, refaire));
       hote.appendChild(blocStyleSparring(e, periode));
       hote.appendChild(blocVolumeSparring(e, periode));
       return;

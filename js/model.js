@@ -5599,7 +5599,241 @@
   function seanceSparring() {
     return { id: uid('sp'), type: 'sparring', date: aujourdHui(), heure: new Date().toISOString(),
              club: '', dureeMin: null, rounds: null, style: '', cote: null, partenaires: '',
-             technique: '', ressenti: '', note: '', douleurs: [] };
+             technique: '', ressenti: '', note: '', douleurs: [],
+             intensite: '', echauffe: null, tours: [] };
+  }
+
+  /* ---------- LE SPARRING TOUR PAR TOUR (1.97.0) ----------
+
+     TOUT EST FACULTATIF. Un sparring sans tour reste ce qu'il etait, et un tour
+     n'a besoin que de son resultat :
+
+       { id, resultat: 'gagne'|'perdu'|'nul', cote: 'droit'|'gauche'|null,
+         avec: 'Marc', style: 'hook'|'toproll'|'press'|'', fin: '', depart: '',
+         fautes: [], epaule: false }
+
+     `fin` dit comment il a ete gagne, ou CE QUI A LACHE EN PREMIER s'il est
+     perdu : les deux listes ne partagent aucun id sans le meme sens. */
+  var RESULTATS = [
+    { id: 'gagne', nom: 'Gagné' }, { id: 'perdu', nom: 'Perdu' }, { id: 'nul', nom: 'Sans décision' }
+  ];
+  /* `serie` : ce qui, au carnet, travaille la meme chose. Deux FAITS poses cote
+     a cote ; l'ecran ne dit jamais que l'un explique l'autre. */
+  var LACHES = [
+    { id: 'doigts',    nom: 'Doigts',      serie: { muscle: 'flechisseurs_doigts', nom: 'doigts' } },
+    { id: 'poignet',   nom: 'Poignet',     serie: { force: 'cupping', nom: 'cupping' } },
+    { id: 'pronation', nom: 'Pronation',   serie: { force: 'pronation', nom: 'pronation' } },
+    { id: 'ouvert',    nom: 'Bras ouvert', serie: { force: 'back_pressure', nom: 'back pressure' } },
+    { id: 'epaule',    nom: 'Épaule' },
+    { id: 'souffle',   nom: 'Souffle' },
+    { id: 'faute',     nom: 'Faute' }
+  ];
+  var FINS = [
+    { id: 'toproll', nom: 'Toproll' }, { id: 'hook', nom: 'Hook' },
+    { id: 'press', nom: 'Press' }, { id: 'side', nom: 'Side pressure' }
+  ];
+  var DEPARTS = [
+    { id: 'libre', nom: 'Prise libre' }, { id: 'arbitre', nom: 'Prise arbitre' }, { id: 'sangle', nom: 'Sangle' }
+  ];
+  var FAUTES = [
+    { id: 'depart', nom: 'Faux départ', nb: ['faux départ', 'faux départs'] },
+    { id: 'coude', nom: 'Coude levé', nb: ['coude levé', 'coudes levés'] },
+    { id: 'main', nom: 'Main lâchée', nb: ['main lâchée', 'mains lâchées'] }
+  ];
+  var INTENSITES = [
+    { id: 'technique', nom: 'Technique' }, { id: 'mixte', nom: 'Mixte' }, { id: 'fond', nom: 'À fond' }
+  ];
+  /* Un tour se tire dans UN style : « mixte » decrit une soiree. */
+  function stylesDeTour() { return STYLES.filter(function (s) { return s.id !== 'mixte'; }); }
+  function nomDans(liste, id) {
+    return (liste.filter(function (x) { return x.id === id; })[0] || { nom: '' }).nom;
+  }
+  function toursDe(sp) { return (sp && Array.isArray(sp.tours) ? sp.tours : []).filter(Boolean); }
+  function nomsPartenaires(txt) {
+    return String(txt || '').split(/[,;\n]/).map(function (x) { return x.trim(); }).filter(Boolean);
+  }
+
+  /* LA MEME PERSONNE ? `slug` efface ce qui n'est pas latin : « Иван », « ? » et
+     un tour SANS adversaire valaient tous '' — donc la meme personne. Cette cle
+     n'est vide que pour un nom vide, et « Marc (90 kg) » est « Marc ». */
+  function sansParenthese(n) { return String(n || '').replace(/\s*\([^)]*\)\s*$/, '').trim() || String(n || '').trim(); }
+  function clePersonne(n) { var x = sansParenthese(n); return slug(x) || x.toLowerCase(); }
+  /* « Partenaires » est du texte libre depuis toujours (« Marc, 90 kg », « tres
+     fort ») : un poids ou un niveau n'est pas quelqu'un. */
+  function estUnNom(n) {
+    return !!clePersonne(n) && n.length <= 24 && !/^[\d?\-.]/.test(n)
+      && !/^(tres|niveau|plus|moins|assez|debutant|confirme|avance|expert)( |$)/.test(slug(n));
+  }
+
+  /* LE TOUR SUIVANT REPREND LE PRECEDENT — bras, adversaire, style, depart :
+     c'est ce qui le fait tenir en trois appuis. Le premier prend ce que la fiche
+     sait deja, quand elle ne sait qu'UNE chose. */
+  function nouveauTour(sp, resultat) {
+    var l = toursDe(sp), d = l[l.length - 1], noms = nomsPartenaires(sp.partenaires).map(sansParenthese);
+    return { id: uid('to'), resultat: resultat,
+             cote: d ? d.cote : autreBras(sp.cote) ? sp.cote : null,
+             avec: d ? d.avec : noms.length === 1 && estUnNom(noms[0]) ? noms[0] : '',
+             style: d ? d.style : sp.style === 'mixte' ? '' : sp.style || '',
+             fin: '', depart: d ? d.depart : '', fautes: [], epaule: false };
+  }
+  function bilanTours(tours) {
+    var r = { gagne: 0, perdu: 0, nul: 0 };
+    tours.forEach(function (t) { if (r[t.resultat] != null) r[t.resultat] += 1; });
+    return r;
+  }
+  function texteBilan(b) {
+    var l = [];
+    if (b.gagne) l.push(b.gagne + (b.gagne > 1 ? ' gagnés' : ' gagné'));
+    if (b.perdu) l.push(b.perdu + (b.perdu > 1 ? ' perdus' : ' perdu'));
+    if (b.nul) l.push(b.nul + ' sans décision');
+    return l.join(', ');
+  }
+  function texteTour(t) {
+    return nomDans(RESULTATS, t.resultat) + (t.fin ? ', ' + nomDans(t.resultat === 'perdu' ? LACHES : FINS, t.fin).toLowerCase() : '');
+  }
+  /* Le bras de la fiche, ET ceux des tours : on oublie la case du haut quand on
+     a dit le bras de chaque tour. */
+  function cotesDuSparring(sp) {
+    var r = cotesCouverts(sp.cote).slice();
+    toursDe(sp).forEach(function (t) { if (autreBras(t.cote) && r.indexOf(t.cote) < 0) r.push(t.cote); });
+    return r;
+  }
+
+  function coteDuSparring(sp) { var l = cotesDuSparring(sp); return l.length > 1 ? 'deux' : l[0] || null; }
+  /* Des tours notes sans avoir rempli « Rounds » en sont quand meme. */
+  function roundsDuSparring(sp) { return Math.max(Number(sp.rounds) || 0, toursDe(sp).length); }
+  /* Ceux de la ligne « Partenaires », puis ceux des tours. LES TOURS N'ECRIVENT
+     PAS dans cette ligne : un nom touche par erreur y restait, et devenait une
+     rencontre jamais faite. */
+  function partenairesDuSparring(sp) {
+    var vus = {};
+    return nomsPartenaires(sp.partenaires).concat(toursDe(sp).map(function (t) { return t.avec || ''; })).filter(function (n) {
+      var c = clePersonne(n), ok = c && !vus[c];
+      vus[c] = true;
+      return ok;
+    });
+  }
+
+  /* ---------- LES ADVERSAIRES ----------
+
+     UN NOM, PAS UN NUMERO : les partenaires sont ecrits en toutes lettres depuis
+     le premier jour, et un tour porte donc un nom lui aussi. La FICHE, elle,
+     n'existe que si on y ecrit quelque chose. */
+  function ficheAdversaire(etat, nom) {
+    var s = clePersonne(nom);
+    return s ? (etat.adversaires || []).filter(function (a) { return a && clePersonne(a.nom) === s; })[0] || null : null;
+  }
+  function adversaires(etat) {
+    var par = {}, ordre = [];
+    function voir(nom, date) {
+      var s = clePersonne(nom);
+      if (!s) return null;
+      if (!par[s]) { par[s] = { nom: nom, slug: s, derniere: null, tours: [], fiche: null }; ordre.push(s); }
+      if (date && (!par[s].derniere || date > par[s].derniere)) par[s].derniere = date;
+      return par[s];
+    }
+    (etat.adversaires || []).forEach(function (a) { var x = a && voir(a.nom, null); if (x) { x.fiche = a; x.nom = a.nom; } });
+    (etat.seances || []).forEach(function (se) {
+      if (!se || se.type !== 'sparring') return;
+      nomsPartenaires(se.partenaires).map(sansParenthese).filter(estUnNom).forEach(function (n) { voir(n, se.date); });
+      toursDe(se).forEach(function (t) { var x = t.avec && voir(t.avec, se.date); if (x) x.tours.push(t); });
+    });
+    return ordre.map(function (s) { return par[s]; }).sort(function (a, b) {
+      return String(b.derniere || '').localeCompare(String(a.derniere || '')) || a.nom.localeCompare(b.nom);
+    });
+  }
+  /* RENOMMER SUIT PARTOUT, sinon le bilan se couperait en deux. Rend false si le
+     nom appartient deja a une AUTRE fiche : fondre deux notes ne se devine pas. */
+  function renommerAdversaire(etat, ancien, neuf) {
+    var a = clePersonne(ancien), n = String(neuf || '').replace(/[,;\n]/g, ' ').trim(), autre = ficheAdversaire(etat, n);
+    if (!a || !clePersonne(n)) return false;
+    if (autre && clePersonne(n) !== a && ficheAdversaire(etat, ancien)) return false;
+    (etat.seances || []).forEach(function (se) {
+      if (!se || se.type !== 'sparring') return;
+      toursDe(se).forEach(function (t) { if (t.avec && clePersonne(t.avec) === a) t.avec = n; });
+      var l = nomsPartenaires(se.partenaires);
+      if (l.some(function (x) { return clePersonne(x) === a; })) {
+        var vus = {};
+        se.partenaires = l.map(function (x) {
+          /* « Marc (90 kg) » garde sa parenthese. */
+          return clePersonne(x) === a ? n + x.slice(sansParenthese(x).length) : x;
+        }).filter(function (x) { var c = clePersonne(x), neuf = !vus[c]; vus[c] = true; return neuf; }).join(', ');
+      }
+    });
+    var f = ficheAdversaire(etat, ancien);
+    if (f) f.nom = n;
+    return true;
+  }
+
+  /* ---------- OU CA LACHE ---------- */
+  function sparringsDepuis(etat, depuisJours) {
+    return (etat.seances || []).filter(function (se) {
+      return se && se.type === 'sparring' && (depuisJours == null || joursDepuis(se.date) <= depuisJours);
+    });
+  }
+  /* Par bras : combien de tours perdus, combien disent ce qui a lache, et quoi. */
+  function ouCaLache(etat, depuisJours) {
+    var r = {};
+    ['gauche', 'droit', ''].forEach(function (c) { r[c] = { perdus: 0, dits: 0, par: {} }; });
+    sparringsDepuis(etat, depuisJours).forEach(function (se) {
+      toursDe(se).forEach(function (t) {
+        if (t.resultat !== 'perdu') return;
+        var x = r[autreBras(t.cote) ? t.cote : ''];
+        x.perdus += 1;
+        if (t.fin) { x.dits += 1; x.par[t.fin] = (x.par[t.fin] || 0) + 1; }
+      });
+    });
+    return r;
+  }
+  /* LES SERIES DE CE BRAS-LA. Le total des deux, sous « Bras droit », comptait
+     douze series du gauche comme si le droit les avait faites. Celles dont le
+     bras n'est pas note se comptent a part. */
+  function seriesEnFace(etat, lache, depuisJours, cote) {
+    var s = (LACHES.filter(function (x) { return x.id === lache; })[0] || {}).serie;
+    if (!s) return null;
+    var r = { nom: s.nom, series: 0, sansBras: 0 };
+    seancesMuscuTriees(etat).forEach(function (se) {
+      if (depuisJours != null && joursDepuis(se.date) > depuisJours) return;
+      (se.exercices || []).forEach(function (ex) {
+        if (s.force ? forcesDeLExercice(ex).indexOf(s.force) < 0 : muscles(ex).indexOf(s.muscle) < 0) return;
+        var n = (ex.series || []).filter(function (x) { return x.faite; }).length, c = cotesCouverts(ex.cote);
+        if (!cote || c.indexOf(cote) >= 0) r.series += n;
+        else if (!c.length) r.sansBras += n;
+      });
+    });
+    return r;
+  }
+  /* Ce que la table a donne sur la periode. « A fond » regarde TOUT le passe :
+     c'est un delai, pas un compte. */
+  function faitsDeTable(etat, depuisJours) {
+    var r = { fond: { gauche: null, droit: null, '': null }, plusLongue: null, tours: 0, sangle: 0, departs: 0,
+              epaule: 0, fautes: {}, echauffes: 0, echauffementDit: 0, bilan: null };
+    sparringsDepuis(etat, null).forEach(function (se) {
+      if (se.intensite !== 'fond') return;
+      var bras = cotesDuSparring(se);
+      /* Sans bras note, il compte quand meme : « il y a 40 jours » se lirait
+         comme un long repos alors que c'etait hier. */
+      (bras.length ? bras : ['']).forEach(function (c) {
+        var j = joursDepuis(se.date);
+        if (j >= 0 && (r.fond[c] == null || j < r.fond[c])) r.fond[c] = j;
+      });
+    });
+    var tous = [];
+    sparringsDepuis(etat, depuisJours).forEach(function (se) {
+      var mn = Number(se.dureeMin) || 0;
+      if (mn && (!r.plusLongue || mn > r.plusLongue.minutes)) r.plusLongue = { minutes: mn, date: se.date };
+      if (se.echauffe != null) { r.echauffementDit += 1; if (se.echauffe) r.echauffes += 1; }
+      toursDe(se).forEach(function (t) {
+        tous.push(t);
+        if (t.depart) r.departs += 1;
+        if (t.depart === 'sangle') r.sangle += 1;
+        if (t.epaule) r.epaule += 1;
+        (t.fautes || []).forEach(function (f) { r.fautes[f] = (r.fautes[f] || 0) + 1; });
+      });
+    });
+    r.tours = tous.length;
+    r.bilan = bilanTours(tous);
+    return r;
   }
 
   /* UN SPARRING OU RIEN N'A ETE ECRIT. MB, 27/10 : « un sparring neuf
@@ -5621,6 +5855,7 @@
       if (String(sp[textes[i]] == null ? '' : sp[textes[i]]).trim()) return false;
     }
     return sp.dureeMin == null && sp.rounds == null && sp.cote == null
+        && !sp.intensite && sp.echauffe == null && !toursDe(sp).length
         && !(sp.douleurs || []).length;
   }
 
@@ -7398,8 +7633,14 @@
     (etat.seances || []).forEach(function (se) {
       if (!se || se.type !== 'sparring') return;
       if (depuisJours != null && joursDepuis(se.date) > depuisJours) return;
-      if (c[se.style] == null) { sans += 1; return; }
-      c[se.style] += 1; total += 1;
+      /* CEUX DES TOURS AUSSI, une fois par sparring : « zéro en toproll » se
+         lisait a cote de tours tires en toproll. */
+      var l = [se.style].concat(toursDe(se).map(function (t) { return t.style; })).filter(function (x, i, t) {
+        return c[x] != null && t.indexOf(x) === i;
+      });
+      if (!l.length) { sans += 1; return; }
+      l.forEach(function (x) { c[x] += 1; });
+      total += 1;
     });
     return { parStyle: c, total: total, sansStyle: sans };
   }
@@ -7415,18 +7656,17 @@
       if (!se || se.type !== 'sparring') return;
       if (depuisJours != null && joursDepuis(se.date) > depuisJours) return;
       r.seances += 1;
-      r.rounds += Number(se.rounds) || 0;
+      r.rounds += roundsDuSparring(se);
       r.minutes += Number(se.dureeMin) || 0;
       /* L'ecran enregistre `droit`, ce compteur lisait `droite` : le bras droit
          valait toujours zero. « Les deux » compte des deux cotes, comme
          partout ailleurs. */
-      var bras = cotesCouverts(se.cote);
+      var bras = cotesDuSparring(se);
       if (bras.indexOf('droit') >= 0) r.droite += 1;
       if (bras.indexOf('gauche') >= 0) r.gauche += 1;
       if ((se.douleurs || []).length) r.avecDouleur += 1;
-      String(se.partenaires || '').split(/[,;\n]/).forEach(function (p) {
-        p = p.trim();
-        if (p && !vus[p.toLowerCase()]) { vus[p.toLowerCase()] = 1; r.partenaires.push(p); }
+      partenairesDuSparring(se).forEach(function (p) {
+        if (p && !vus[clePersonne(p)]) { vus[clePersonne(p)] = 1; r.partenaires.push(p); }
       });
     });
     return r;
@@ -7999,6 +8239,13 @@
     renumeroter: renumeroter,
     seanceMuscu: seanceMuscu, seanceSparring: seanceSparring,
     sparringVierge: sparringVierge,
+    RESULTATS: RESULTATS, LACHES: LACHES, FINS: FINS, DEPARTS: DEPARTS, FAUTES: FAUTES, INTENSITES: INTENSITES,
+    stylesDeTour: stylesDeTour, toursDe: toursDe, nouveauTour: nouveauTour, texteTour: texteTour,
+    bilanTours: bilanTours, texteBilan: texteBilan, nomsPartenaires: nomsPartenaires,
+    clePersonne: clePersonne, estUnNom: estUnNom, sansParenthese: sansParenthese, coteDuSparring: coteDuSparring,
+    roundsDuSparring: roundsDuSparring, partenairesDuSparring: partenairesDuSparring,
+    adversaires: adversaires, ficheAdversaire: ficheAdversaire, renommerAdversaire: renommerAdversaire,
+    ouCaLache: ouCaLache, seriesEnFace: seriesEnFace, faitsDeTable: faitsDeTable,
     routineRecupVierge: routineRecupVierge, seanceRecup: seanceRecup,
     routinesRecup: routinesRecup, ajouterRoutineRecup: ajouterRoutineRecup,
     supprimerRoutineRecup: supprimerRoutineRecup, routineRecupPar: routineRecupPar,

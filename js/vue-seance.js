@@ -1124,6 +1124,17 @@
        dans Journal : c'est la qu'on relit, et retirer un chemin qui marche
        pour en ajouter un autre ne repare rien. */
     hote.appendChild(h('div', { class: 'sous-titre', text: 'À la table' }));
+    /* LE SPARRING DU JOUR SE ROUVRE D'ICI : on note un tour, on range le
+       telephone, on tire, on y revient. Le retrouver par le Journal coutait
+       trois appuis a chaque tour. */
+    var duJour = e.seances.filter(function (x) { return x.type === 'sparring'
+      /* six heures : une soiree passe minuit */
+      && (x.date === A.m.aujourdHui() || Date.now() - (Date.parse(x.heure) || 0) < 6 * 3600000); }).pop();
+    if (duJour) {
+      var suite = h('button', { class: 'bt bt-large bt-primaire', style: 'margin-bottom:8px', text: 'Reprendre le sparring du jour' });
+      suite.addEventListener('click', function () { A.vues.sparring.editer(duJour, false, function () { accueil(hote); }, true); });
+      hote.appendChild(suite);
+    }
     var spar = h('button', { class: 'bt bt-large', text: '+ Noter un sparring' });
     spar.addEventListener('click', function () {
       /* On RESTE dans Séance : il vient de noter un fait passé, pas de

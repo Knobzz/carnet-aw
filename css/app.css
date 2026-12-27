@@ -1690,6 +1690,40 @@ body:has(.serie.active):not(:has(.panneau)) .toast {
 .courbe-legende > i.courbe-gauche { border-top: 3px dotted var(--laiton); }
 .courbe-legende > span { margin-left: auto; }
 
+/* ---------- les tours d'un sparring ---------- */
+.tour-titre { font-weight: 700; margin: 0 0 7px; }
+.tour-question { margin: 0 0 14px; }
+.tour-question + div > .bt-primaire { margin-bottom: 14px; }
+.tour-bilan { margin: 0 0 6px; font-weight: 700; }
+.tour { appearance: none; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 8px; align-items: center;
+        width: calc(100% + 24px); margin: 0 -12px; padding: 6px 12px; min-height: 48px; border: 0;
+        border-top: 1px solid var(--trait); background: none; color: var(--texte); font: inherit; text-align: left; cursor: pointer; }
+.tour > b { color: var(--texte-2); font-weight: 400; }
+.tour > span { overflow-wrap: anywhere; }
+.tour-dit { font-weight: 700; text-align: right; }
+.tour-dit.gagne { color: var(--laiton); }
+.tour-dit.nul { color: var(--texte-2); }
+.tour.la { background: var(--bleu-doux); box-shadow: inset 4px 0 var(--bleu); }
+.tours .tour:last-child { margin-bottom: 14px; }
+.tour-resultats { display: grid; grid-template-columns: 1fr 1fr 1.25fr; gap: 8px; margin-bottom: 16px; }
+.tour-resultats .bt { min-height: 54px; padding: 0 4px; font-weight: 700; }
+.tour-resultats .bt[aria-pressed="true"] { background: var(--bleu); border-color: var(--bleu); color: var(--sur-bleu); }
+.tour-epaule { appearance: none; display: block; width: 100%; text-align: left; padding: 11px 13px; margin: 0 0 14px; cursor: pointer;
+               border: 1px solid var(--trait-fort); border-radius: var(--r-s); background: none; color: var(--texte); font: inherit; }
+.tour-epaule small { display: block; font-size: .82rem; color: var(--texte-2); }
+.tour-epaule[aria-pressed="true"] { border-color: var(--tendon); background: var(--tendon-doux); }
+.tour-epaule[aria-pressed="true"] b { color: var(--tendon); }
+
+/* un fait : ce que c'est, et combien */
+.ligne-fait { display: flex; justify-content: space-between; gap: 14px; padding: 6px 0; }
+.ligne-fait > b { text-align: right; font-variant-numeric: tabular-nums; }
+.ligne-fait-bouton { appearance: none; width: 100%; min-height: var(--tap); align-items: center; border: 0; border-top: 1px solid var(--trait);
+               background: none; color: var(--texte); font: inherit; text-align: left; cursor: pointer; }
+.ligne-fait-bouton:first-child { border-top: 0; }
+.lache-titre { font-size: 1rem; margin: 0 0 6px; }
+.lache { margin-bottom: 10px; }
+.lache small { display: block; font-size: .82rem; color: var(--texte-2); margin-top: 4px; }
+
 .disques-dit { font-size: 1.15rem; font-weight: 700; margin: 0 0 14px; }
 .disques-ajout { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
 .item-ligne .deux-bras > span { display: block; white-space: pre; }

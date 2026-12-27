@@ -963,7 +963,10 @@ travaillée est la plus vive, le rouge foncé actuel se perd sur le noir.
    l'écran quand ils se suivent ; `separe: true` les laisse à part. Le bras ne se
    choisit que par le menu ⋯ : il a quitté la fiche exercice le 31/10.
    Épreuve : `revue/epreuve-deux-bras.html`.
-3. À faire : sparring tour par tour, adversaires, « où ça lâche ».
+3. **FAITE le 27/12 (1.97.0)** : sparring tour par tour, adversaires, « où ça
+   lâche ». Un tour porte un NOM (`avec`), jamais un numéro ; `clePersonne` est la
+   seule façon de comparer deux noms, et les tours n'écrivent pas dans la ligne
+   « Partenaires ». Épreuve : `revue/epreuve-sparring.html`.
 4. À faire : douleurs sans séance, test de force, compétition.
 
 **Ses deux contraintes, mot pour mot** : « je ne veux pas perdre mon suivi » et

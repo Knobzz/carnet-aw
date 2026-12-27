@@ -15,6 +15,24 @@ qui disparaît, pas la donnée.
 
 ---
 
+## 1.97.0
+
+**Le sparring se note tour par tour.**
+
+- **Trois appuis par tour** : « Perdu », « Poignet », « Tour suivant ». Le bras et
+  l'adversaire se reprennent tout seuls. Style, départ et fautes si tu veux.
+- **« Reprendre le sparring du jour »**, dans Séance, pour y revenir entre deux
+  tours.
+- **Une fiche par adversaire** : ce qui marche contre lui, et ton bilan par bras et
+  par style. Ta note se relit quand tu choisis son nom.
+- **Où ça lâche**, dans Suivi, Sparring : ce qui cède dans tes tours perdus, par
+  bras, à côté des séries qui travaillent la même chose.
+- **Ta table** : dernière fois à fond, sangle, épaule devant la main, fautes,
+  échauffement.
+- Tout est facultatif. Tes sparrings déjà notés ne changent pas.
+
+---
+
 ## 1.96.0
 
 **Bras gauche et bras droit, chacun son suivi.**

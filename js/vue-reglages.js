@@ -107,6 +107,7 @@
               dit += ' Pesées : ' + b.peseesAjoutees + ' ajoutée(s), '
                    + b.peseesGardees + ' gardée(s).';
             }
+            if (b.adversairesAjoutes) dit += ' ' + b.adversairesAjoutes + ' fiche(s) d’adversaire ajoutée(s).';
             A.ui.toast(dit);
           } },
         /* LA PORTEE, PAS LA LISTE. Le libelle disait « effacer N
