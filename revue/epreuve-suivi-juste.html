@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Épreuve — un suivi juste</title>
+<!-- 1.94.0, 2026-12-27. Les défauts trouvés par l'audit et qui FAUSSENT le suivi.
+     Bac à sable seulement (clé carnet-aw-bac). Chute : ?racine=../_avant_xxx/ -->
+<style>
+ body{font:14px/1.5 system-ui,sans-serif;margin:0;padding:14px;background:#111;color:#eee}
+ h1{font-size:17px;margin:0} h2{font-size:14px;margin:14px 0 4px}
+ .l{font:12.5px ui-monospace,monospace;white-space:pre-wrap}.ok{color:#7ee08a}.ko{color:#ff8d8d}
+ iframe{position:fixed;left:-9999px;top:0;width:390px;height:844px;border:0}
+</style></head><body>
+<h1>Un suivi juste</h1><p id="score">en cours…</p><div id="s"></div>
+<script>
+(async function () {
+  'use strict';
+  var S = document.getElementById('s'), bons = 0, total = 0;
+  var q = /[?&]racine=([^&]+)/.exec(location.search), R = '../';
+  if (q && /^\.\.\/[A-Za-z0-9_\-]+\/$/.test(decodeURIComponent(q[1]))) R = decodeURIComponent(q[1]);
+  function ligne(c, t) { var d = document.createElement('div'); d.className = 'l ' + c; d.textContent = t; S.appendChild(d); }
+  function egal(o, a, t) { total++; var ok = String(o) === String(a); if (ok) bons++;
+    ligne(ok ? 'ok' : 'ko', (ok ? '✓ ' : '✗ ') + t + (ok ? '' : '\n    attendu ' + a + ' · obtenu ' + o)); }
+  function pause(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  async function monter() {
+    var h = await (await fetch(R + 'index.html?t=' + Date.now())).text();
+    h = h.replace(/\?v=[^"'&]*/g, '?v=' + Date.now() + Math.random())
+         .replace(/<head([^>]*)>/i, '<head$1><base href="' + R + '"><scr' + 'ipt>window.__BAC_A_SABLE=1;</scr' + 'ipt>');
+    var f = document.createElement('iframe'); document.body.appendChild(f);
+    await new Promise(function (r) { f.onload = r; f.srcdoc = h; }); await pause(250);
+    f.onload = null; return f;
+  }
+  async function cas(titre, corps) {
+    var h = document.createElement('h2'); h.textContent = titre; S.appendChild(h);
+    ['', '-filet', '-illisible'].forEach(function (x) { localStorage.removeItem('carnet-aw-bac' + x); });
+    var f = await monter();
+    try { await corps(f.contentWindow, f.contentWindow.App, f.contentWindow.App.m); }
+    catch (e) { total++; ligne('ko', '✗ CE CAS A PLANTÉ : ' + e.message); }
+    f.remove(); await pause(350);
+  }
+  function jour(n) { var d = new Date(); d.setDate(d.getDate() - n); var z = function (x) { return (x < 10 ? '0' : '') + x; };
+    return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); }
+  function base(A, extra) { var m = A.m, e = A.store.vide(), p = m.programme('P');
+    p.exercices = [m.exerciceProgramme(Object.assign({ nom: 'Pronation', aw: true, series: [{ chargeCible: '30', repsCible: '8' }] }, extra || {}))];
+    e.programmes = [p]; return e; }
+  function faire(A, e, n, c, r, cote) { var s = A.m.seanceMuscu(e.programmes[0]); s.date = jour(n);
+    s.heure = new Date(Date.now() - n * 86400000).toISOString(); var x = s.exercices[0], y = x.series[0];
+    if (cote !== undefined) x.cote = cote; y.chargeReel = c; y.repsReel = r; y.faite = !!(c || r); y.faiteA = y.faite ? s.heure : null;
+    e.seances.push(s); return s; }
+  function bt(w, t) { return [].filter.call(w.document.querySelectorAll('button'), function (b) { return b.textContent.trim().indexOf(t) === 0; }).pop(); }
+  function poser(A, e) { A.store.remplacer(e); A.store.sauver(true); }
+  function prec(m, e, cote) { return m.texteDernierePerf(m.dernierePerf(e, 'pronation', 'normale', 0, null, cote)); }
+
+  await cas('1. Corriger une vieille séance ne ramène pas le programme en arrière', async function (w, A, m) {
+    var e = base(A), v = faire(A, e, 40, '20', '10'), r = faire(A, e, 3, '30', '8');
+    m.reporterSeanceSurProgramme(e, v);
+    egal(e.programmes[0].exercices[0].series[0].chargeCible, '30', 'la vieille séance ne touche pas les cibles');
+    r.exercices[0].series[0].chargeReel = '32'; m.reporterSeanceSurProgramme(e, r);
+    egal(e.programmes[0].exercices[0].series[0].chargeCible, '32', '[temoin] la dernière séance, elle, se reporte');
+    e = base(A); v = faire(A, e, 5, '26', '8'); faire(A, e, 1, '', '');
+    m.reporterSeanceSurProgramme(e, v);
+    egal(e.programmes[0].exercices[0].series[0].chargeCible, '26', '[temoin] une séance plus récente mais VIDE ne bloque pas');
+    /* un exercice sauté depuis : sa correction, elle, doit arriver */
+    e = base(A); e.programmes[0].exercices.push(m.exerciceProgramme({ nom: 'Curl', series: [{ chargeCible: '300', repsCible: '8' }] }));
+    v = faire(A, e, 5, '20', '8'); v.exercices[1].series[0].chargeReel = '30'; v.exercices[1].series[0].repsReel = '8'; faire(A, e, 2, '42', '8');
+    m.reporterSeanceSurProgramme(e, v);
+    egal(e.programmes[0].exercices.map(function (x) { return x.series[0].chargeCible; }).join('/'), '30/30', 'exercice par exercice : le refait est gardé, le sauté est corrigé');
+    /* corriger pendant une séance en cours : on y revient */
+    e = base(A); v = faire(A, e, 9, '20', '8'); var c = faire(A, e, 0, '31', '8'); e.seanceEnCoursId = c.id; poser(A, e);
+    A.app.aller('journal'); await pause(80); w.document.querySelectorAll('.item')[1].click(); await pause(80);
+    bt(w, 'Reprendre / corriger').click(); await pause(80); var k = bt(w, 'Corriger celle-ci'); if (k) k.click(); await pause(120);
+    var fin = bt(w, 'Terminer la séance'); if (fin) fin.click(); await pause(100);
+    egal(A.store.etat().seanceEnCoursId === c.id, true, 'corriger une vieille séance ne perd pas celle en cours');
+    /* et par l'écran, du Journal au bouton Terminer */
+    e = base(A); v = faire(A, e, 40, '20', '10'); faire(A, e, 3, '30', '8'); poser(A, e);
+    A.app.aller('journal'); await pause(80);
+    w.document.querySelectorAll('.item')[1].click(); await pause(80);
+    bt(w, 'Reprendre / corriger').click(); await pause(120);
+    egal(!!bt(w, 'Terminer la séance'), true, '[temoin] « Reprendre / corriger » ouvre bien la séance, sans question');
+    bt(w, 'Terminer la séance').click(); await pause(120);
+    egal(A.store.etat().programmes[0].exercices[0].series[0].chargeCible, '30', 'même geste, par les vrais boutons');
+    egal(/gardées, car refait depuis : Pronation/.test(w.document.querySelector('.toast').textContent), true, 'et le message le dit');
+  });
+
+  await cas('2. « Précédent » suit le bras', async function (w, A, m) {
+    var e = base(A); faire(A, e, 9, '22', '8', 'gauche'); faire(A, e, 2, '30', '8', 'droit');
+    egal(prec(m, e, 'gauche'), '22 × 8', 'à gauche, la charge de gauche');
+    egal(prec(m, e, 'droit'), '30 × 8', '[temoin] à droite, celle de droite');
+    egal(prec(m, base2(A), 'gauche'), '30 × 8 D', 'jamais fait à gauche : la valeur dit de quel bras elle vient');
+    e = base(A); faire(A, e, 2, '28', '8', null);
+    egal(prec(m, e, 'gauche'), '28 × 8', '[temoin] un ancien carnet sans côté continue d’être lu');
+    egal(m.historiqueExercice(base2(A), 'pronation')[0].cote, 'droit', 'l’historique garde le côté de chaque ligne');
+    e = base(A); faire(A, e, 9, '22', '8', 'gauche'); faire(A, e, 2, '30', '8', 'droit'); poser(A, e);
+    A.vues.exercice.ouvrir('pronation', 'Pronation'); await pause(80);
+    egal((w.document.querySelector('.panneau').textContent.match(/Meilleure série/g) || []).length, 2, 'un record par bras à l’écran');
+    function base2(A) { var x = base(A); faire(A, x, 2, '30', '8', 'droit'); return x; }
+  });
+
+  await cas('3. Une séance laissée vide n’efface pas « Précédent »', async function (w, A, m) {
+    var e = base(A); faire(A, e, 9, '30', '8'); faire(A, e, 2, '', '');
+    egal(prec(m, e), '30 × 8', 'on lit la dernière fois où l’exercice a été FAIT');
+    e = base(A); faire(A, e, 2, '', '');
+    egal(prec(m, e), '', '[temoin] jamais rempli : rien n’est inventé');
+  });
+
+  await cas('4. Une séance oubliée ouverte pose la question', async function (w, A, m) {
+    var e = base(A), s = faire(A, e, 2, '30', '8'); e.seanceEnCoursId = s.id; poser(A, e);
+    A.app.aller('seance'); await pause(80);
+    egal(!!bt(w, 'Terminer la séance'), false, 'elle ne se rouvre pas toute seule');
+    egal(!!bt(w, 'La faire aujourd’hui'), false, '[temoin] déjà commencée : la redater n’est pas proposé');
+    egal(!!bt(w, 'La terminer'), true, 'on propose de la terminer');
+    bt(w, 'La rouvrir').click(); await pause(100);
+    egal(!!bt(w, 'Terminer la séance') && A.store.etat().seances[0].date === jour(2), true, 'la rouvrir garde sa date');
+    A.app.aller('journal'); A.app.aller('seance'); await pause(80);
+    egal(!!bt(w, 'Terminer la séance'), true, '[temoin] la question ne revient pas à chaque changement d’onglet');
+    /* vide : on peut la faire aujourd'hui */
+    e = base(A); s = faire(A, e, 2, '', ''); e.seanceEnCoursId = s.id; poser(A, e); A.app.aller('seance'); await pause(80);
+    var f = bt(w, 'La faire aujourd’hui'); if (f) f.click(); await pause(100);
+    egal(A.store.etat().seances[0].date, jour(0), 'vide : elle prend la date du jour');
+    /* cochée sans chiffre, ou une simple douleur : ce n'est PAS vide */
+    e = base(A); s = faire(A, e, 2, '', ''); s.douleurs = [{ zone: 'coude_medial', cote: 'droit', intensite: 6 }]; e.seanceEnCoursId = s.id; poser(A, e);
+    A.app.aller('seance'); await pause(80);
+    egal(!!bt(w, 'La faire aujourd’hui') + '|' + !!bt(w, 'La terminer'), 'false|true', 'une douleur notée : on ne propose pas de la redater');
+    /* minuit */
+    e = base(A); s = faire(A, e, 1, '30', '8'); s.exercices[0].series[0].faiteA = new Date(Date.now() - 1800000).toISOString();
+    e.seanceEnCoursId = s.id; poser(A, e); A.app.aller('seance'); await pause(80);
+    egal(!!bt(w, 'Terminer la séance'), true, '[temoin] une série il y a 30 min : passer minuit n’interrompt rien');
+    var x = { exercices: [{ series: [{ faite: true, faiteA: '2026-12-01T18:00:00Z' }, { faite: true, faiteA: '2026-12-03T18:30:00Z' }] }] };
+    egal(m.dureeReelle(x), null, 'reprise 48 h plus tard : aucune durée inventée');
+    /* la date se corrige au Journal, et la croix rafraichit la liste */
+    e = base(A); faire(A, e, 3, '30', '8'); poser(A, e); A.app.aller('journal'); await pause(60);
+    w.document.querySelector('.item').click(); await pause(80);
+    var d = w.document.querySelector('.panneau input[type=date]');
+    egal(!!d, true, 'la fiche du Journal porte une date');
+    if (d) { d.value = jour(5); d.dispatchEvent(new w.Event('change')); }
+    w.document.querySelector('.panneau-entete .bt-icone').click(); await pause(100);
+    egal(A.store.etat().seances[0].date + '|' + w.document.querySelector('.item-date').textContent,
+         jour(5) + '|' + m.dateCourte(jour(5)), 'corrigée, et la liste suit même fermée par la croix');
+  });
+
+  await cas('5. Sparring : le bras droit est compté', async function (w, A, m) {
+    var e = A.store.vide(); ['droit', 'droit', 'gauche', 'deux'].forEach(function (c) { var s = m.seanceSparring(); s.cote = c; e.seances.push(s); });
+    var r = m.statsSparring(e); egal(r.droite + '/' + r.gauche, '3/2', 'les valeurs que l’écran enregistre vraiment');
+  });
+
+  await cas('6. « Annuler » annule', async function (w, A, m) {
+    var e = base(A, { reglages: {} }); poser(A, e); var ex = A.store.etat().programmes[0].exercices[0], ser = ex.series, av = JSON.stringify(ex);
+    function ouvrir() { A.panneau.editerExercice(ex, {}, function () {}); return w.document.querySelector('.panneau'); }
+    var p = ouvrir(); p.querySelector('.puce-aw').click();
+    egal(ex.aw, false, '[temoin] l’appui a bien changé l’exercice');
+    bt(w, 'Annuler').click(); await pause(60);
+    egal(ex.aw, true, 'Annuler le remet');
+    p = ouvrir(); p.querySelector('.puce-aw').click(); p.querySelector('.panneau-entete .bt-icone').click(); await pause(60);
+    egal(ex.aw + '|' + w.document.querySelector('.toast').textContent, 'true|Modifications annulées.', 'la croix aussi, et elle le dit');
+    w.document.querySelector('.toast').textContent = '';
+    ouvrir(); bt(w, 'Annuler').click(); await pause(60);
+    egal(w.document.querySelector('.toast').textContent, '', '[temoin] rien touché : aucun message');
+    egal(ex.series === ser, true, '[temoin] les séries gardent leurs objets : les champs de la séance restent branchés');
+    p = ouvrir(); p.querySelector('.puce-aw').click(); bt(w, 'Enregistrer').click(); await pause(60);
+    egal(ex.aw, false, '[temoin] Enregistrer enregistre');
+    /* le trou d'un cadre renomme le réglage DANS L'ÉQUIPEMENT */
+    e = A.store.vide(); m.majCatalogueOutils(e, 'Armwrestling Buddies', 'Poignées AW'); poser(A, e); e = A.store.etat();
+    var y = m.exerciceProgramme({ nom: 'Essai cadre', outils: ['Armwrestling Buddies'] });
+    function puce(t) { return [].filter.call(w.document.querySelectorAll('.panneau .puce'), function (b) { return b.textContent === t; })[0]; }
+    A.panneau.editerExercice(y, {}, function () {}); await pause(120); puce('King’s Cup').click(); await pause(100); bt(w, 'Enregistrer').click(); await pause(80);
+    A.panneau.editerExercice(y, {}, function () {}); await pause(120); puce('Vis au centre').click(); await pause(100); bt(w, 'Annuler').click(); await pause(80);
+    egal(m.reglageDe(y, 'Armwrestling Buddies') + '|' + !!m.trouverReglage(e, 'Armwrestling Buddies', 'King’s Cup'), 'King’s Cup|true',
+         'annuler un trou remet le nom dans l’exercice ET dans l’équipement');
+  });
+
+  await cas('7. Une cible « 8-10 » demande le vrai nombre', async function (w, A, m) {
+    var e = base(A); e.programmes[0].exercices[0].series[0].repsCible = '8-10'; poser(A, e);
+    A.vues.seance.lancer(A.store.etat().programmes[0]); await pause(100);
+    var s = A.store.etat().seances[0].exercices[0].series[0]; w.document.querySelector('.serie-ok').click();
+    egal(s.faite + '|' + s.repsReel, 'false|', 'le ✓ ne fige pas la fourchette');
+    var c = w.document.querySelectorAll('.serie-saisie')[1]; c.value = '9'; c.dispatchEvent(new w.Event('input')); w.document.querySelector('.serie-ok').click();
+    egal(m.volumeSeance(A.store.etat().seances[0]).tonnage, 270, '[temoin] reps tapées : 30 × 9 comptent');
+    /* et dupliquer garde le bras et les colonnes */
+    e = base(A, { cote: 'droit', colonnes: ['charge', 'duree'], series: [{ chargeCible: '20', dureeCible: '45' }] }); poser(A, e);
+    A.vues.seance.lancer(A.store.etat().programmes[0]); await pause(100);
+    w.document.querySelector('.exo .bt-icone').click(); await pause(60); bt(w, 'Dupliquer').click(); await pause(60);
+    var k = A.store.etat().seances[0].exercices[1];
+    egal([k.cote, m.colonnes(k).join('+'), k.series[0].dureeCible, k.series[0].faite].join('|'), 'droit|charge+duree|45|false', 'Dupliquer garde bras, colonnes et durée');
+  });
+
+  ['', '-filet'].forEach(function (x) { localStorage.removeItem('carnet-aw-bac' + x); });
+  document.getElementById('score').textContent = bons + ' / ' + total + '  (' + R + ')';
+  document.title = bons + '/' + total + ' — un suivi juste';
+})();
+</script></body></html>

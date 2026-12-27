@@ -5675,9 +5675,47 @@
 
      LE BILAN SE REND. Un report automatique qui ne dit pas ce qu'il a
      ecrase est un ecrasement sans trace. */
+  /* UNE SERIE QUI PORTE UN CHIFFRE. Le ✓ seul ne suffit pas : on peut cocher
+     une ligne vide, et elle n'apprend rien a la fois suivante. */
+  function serieRemplie(s) {
+    return !!s && ['chargeReel', 'repsReel', 'dureeReel'].some(function (c) {
+      return String(s[c] == null ? '' : s[c]).trim() !== '';
+    });
+  }
+  function exerciceRempli(ex) { return ((ex && ex.series) || []).some(serieRemplie); }
+
+  /* RIEN N'Y A ETE NOTE : ni ✓, ni chiffre, ni douleur, ni note. C'est la
+     seule seance dont on peut changer la date sans deplacer un fait. */
+  function seanceIntacte(se) {
+    return !(se.exercices || []).some(function (x) {
+      return exerciceRempli(x) || (x.series || []).some(function (s) { return s.faite; });
+    }) && !(se.douleurs || []).length && !String(se.note || '').trim()
+       && se.rpeGlobal == null && se.dureeMin == null;
+  }
+
+  /* CE QUI A ETE REFAIT DEPUIS, dans le meme programme : { slug: true }.
+
+     Corriger une vieille seance puis « Terminer » ramenait les cibles du
+     programme a ce jour-la : le report ne regardait aucune date (1.92.0).
+
+     EXERCICE PAR EXERCICE, et pas la seance en bloc : un exercice saute
+     mercredi n'a rien de plus recent que lundi, et sa correction doit
+     arriver au programme. */
+  function refaitsDepuis(etat, seance) {
+    var r = {};
+    (etat.seances || []).forEach(function (s) {
+      if (!s || s.id === seance.id || s.programmeId !== seance.programmeId) return;
+      var apres = s.date > seance.date
+        || (s.date === seance.date && String(s.heure || '') > String(seance.heure || ''));
+      if (!apres) return;
+      (s.exercices || []).forEach(function (x) { if (exerciceRempli(x)) r[slug(x.nom || '')] = true; });
+    });
+    return r;
+  }
+
   function reporterSeanceSurProgramme(etat, seance) {
     var bilan = { possible: false, programme: null, exercices: 0,
-                  series: 0, ignores: [] };
+                  series: 0, ignores: [], gardes: [] };
     if (!etat || !seance || !seance.programmeId) return bilan;
 
     var prog = (etat.programmes || []).filter(function (p) {
@@ -5689,6 +5727,9 @@
 
     bilan.possible = true;
     bilan.programme = prog.nom;
+
+    /* LE PROGRAMME MONTRE LA DERNIERE SEANCE, pas la derniere CORRIGEE. */
+    var refaits = refaitsDepuis(etat, seance);
 
     var exos = seance.exercices || [];
 
@@ -5718,6 +5759,7 @@
 
     (prog.exercices || []).forEach(function (ep, i) {
       var c = slug(ep.nom || '');
+      if (refaits[c]) { bilan.gardes.push(ep.nom || '(sans nom)'); return; }
       var es = null;
       if (nProg[c] === 1 && nSeance[c] === 1) {
         /* unique des deux cotes : le nom suffit, l'ordre n'importe pas */
@@ -5797,7 +5839,28 @@
     });
     if (t.length < 2) return null;
     t.sort(function (a, b) { return a - b; });
+    /* TROIS HEURES SANS UN SEUL ✓ ne sont pas un repos : la seance a ete
+       reprise plus tard. L'ecart ne mesure alors plus une duree (vecu : 48 h). */
+    for (var i = 1; i < t.length; i++) if (t[i] - t[i - 1] > 3 * 3600000) return null;
     return Math.max(1, Math.round((t[t.length - 1] - t[0]) / 60000));
+  }
+
+  /* UNE SEANCE D'UN AUTRE JOUR, RESTEE OUVERTE.
+
+     Rouvrir l'app le mercredi sur la seance du lundi faisait dater de lundi
+     tout le travail du mercredi, sans un mot.
+
+     SIX HEURES SANS RIEN, et pas seulement « un autre jour » : une seance
+     commencee a 23 h passe minuit, et l'interrompre serait pire. */
+  function seanceOubliee(seance, maintenant) {
+    if (!seance || seance.date === aujourdHui()) return false;
+    var derniere = Date.parse(seance.heure) || 0;
+    (seance.exercices || []).forEach(function (ex) {
+      (ex.series || []).forEach(function (s) {
+        derniere = Math.max(derniere, Date.parse(s.faiteA) || 0);
+      });
+    });
+    return (maintenant || Date.now()) - derniere > 6 * 3600000;
   }
 
   /* `poidsKg` : LE POIDS DU CORPS EN VIGUEUR A LA DATE DE CETTE SEANCE, que
@@ -6074,26 +6137,38 @@
      le programme. On prend la séance la plus récente (hors celle-ci) qui contient
      l'exercice ; on y lit la série de même TYPE et de même rang dans son type.
      Pas de remontée plus loin : la colonne doit être prévisible, pas « la
-     meilleure valeur trouvée ». */
-  function dernierePerf(etat, exoSlug, type, rangDansType, exclureSeanceId) {
+     meilleure valeur trouvée ».
+
+     UNE SEANCE OU L'EXERCICE EST RESTE VIDE NE COMPTE PAS : il n'y a pas ete
+     fait. Un programme lance par erreur effacait sinon toute la colonne.
+
+     LE BRAS PASSE D'ABORD (`cote`, facultatif). Pronation droite 30 kg puis
+     Pronation gauche 22 kg rendait 30 kg pour LES DEUX, et un appui recopiait
+     cette charge sur le bras faible. On cherche donc le meme cote ; a defaut
+     une fois ou le cote n'etait pas note, ou les deux bras ensemble ; et en
+     dernier l'autre bras. Tout ce qui n'est pas le meme cote le DIT
+     (`autreCote`), sinon la valeur passerait pour la sienne. */
+  function dernierePerf(etat, exoSlug, type, rangDansType, exclureSeanceId, cote) {
     if (!exoSlug) return null;
-    var liste = seancesMuscuTriees(etat);
-    for (var i = 0; i < liste.length; i++) {
-      var se = liste[i];
-      if (se.id === exclureSeanceId) continue;
-      for (var j = 0; j < se.exercices.length; j++) {
-        var ex = se.exercices[j];
-        if (ex.slug !== exoSlug) continue;
-        var s = serieAuRangParType(ex.series || [], type, rangDansType);
-        if (!s) return null;
-        var c = (s.chargeReel || '').trim(), r = (s.repsReel || '').trim(),
-            d = (s.dureeReel || '').trim();
-        if (!c && !r && !d) return null;
-        return { charge: c, reps: r, duree: d, date: se.date,
-                 typeCharge: ex.typeCharge, colonnes: colonnes(ex), rpe: s.rpe };
-      }
-    }
-    return null;
+    var voulu = coteValide(cote), trouve = [null, null, null];
+    seancesMuscuTriees(etat).forEach(function (se) {
+      if (se.id === exclureSeanceId || trouve[0]) return;
+      (se.exercices || []).forEach(function (ex) {
+        if (ex.slug !== exoSlug || !exerciceRempli(ex)) return;
+        var c = coteValide(ex.cote);
+        var rang = !voulu || c === voulu ? 0
+                 : (!c || c === 'deux' || voulu === 'deux' ? 1 : 2);
+        if (!trouve[rang]) trouve[rang] = { se: se, ex: ex, cote: c };
+      });
+    });
+    var t = trouve[0] || trouve[1] || trouve[2];
+    if (!t) return null;
+    var s = serieAuRangParType(t.ex.series || [], type, rangDansType);
+    if (!serieRemplie(s)) return null;
+    return { charge: String(s.chargeReel || '').trim(), reps: String(s.repsReel || '').trim(),
+             duree: String(s.dureeReel || '').trim(), date: t.se.date,
+             typeCharge: t.ex.typeCharge, colonnes: colonnes(t.ex), rpe: s.rpe,
+             cote: t.cote, autreCote: t.cote && t.cote !== voulu ? t.cote : null };
   }
 
   /* « 20 × 12 », « 45 s », « 20 × 12 · 45 s » : on ne montre que ce qui a ete
@@ -6105,7 +6180,8 @@
     if (p.charge && p.reps) bouts.push(p.charge + ' × ' + p.reps);
     else if (p.charge || p.reps) bouts.push(p.charge || p.reps);
     if (p.duree) bouts.push(texteDuree(secondes(p.duree)) || p.duree);
-    return bouts.join(' · ');
+    /* « 30 × 8 D » : la valeur vient de l'autre bras, et elle le dit. */
+    return bouts.join(' · ') + (p.autreCote && bouts.length ? ' ' + courtCote(p.autreCote) : '');
   }
 
   /* ---------- suivi ---------- */
@@ -6672,7 +6748,7 @@
           }
         });
         sorties.push({
-          seanceId: se.id, date: se.date,
+          seanceId: se.id, date: se.date, cote: coteValide(ex.cote),
           programme: se.programmeNom || 'séance libre',
           series: faites.length, repsTotal: repsTotal,
           tonnage: chiffrees ? tonnage : null,
@@ -7007,8 +7083,12 @@
       r.seances += 1;
       r.rounds += Number(se.rounds) || 0;
       r.minutes += Number(se.dureeMin) || 0;
-      if (se.cote === 'droite') r.droite += 1;
-      if (se.cote === 'gauche') r.gauche += 1;
+      /* L'ecran enregistre `droit`, ce compteur lisait `droite` : le bras droit
+         valait toujours zero. « Les deux » compte des deux cotes, comme
+         partout ailleurs. */
+      var bras = cotesCouverts(se.cote);
+      if (bras.indexOf('droit') >= 0) r.droite += 1;
+      if (bras.indexOf('gauche') >= 0) r.gauche += 1;
       if ((se.douleurs || []).length) r.avecDouleur += 1;
       String(se.partenaires || '').split(/[,;\n]/).forEach(function (p) {
         p = p.trim();
@@ -7595,6 +7675,7 @@
     texteTempsSousTension: texteTempsSousTension,
     seancesMuscuTriees: seancesMuscuTriees, toutesSeancesTriees: toutesSeancesTriees,
     dernierePerf: dernierePerf, texteDernierePerf: texteDernierePerf,
+    seanceOubliee: seanceOubliee, seanceIntacte: seanceIntacte,
     derniereSollicitation: derniereSollicitation, zoneDelai: zoneDelai,
     fenetreAvant: fenetreAvant, episodesDouleur: episodesDouleur,
     volumeParSemaine: volumeParSemaine, repartitionForces: repartitionForces,

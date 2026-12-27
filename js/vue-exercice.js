@@ -46,6 +46,14 @@
       }
 
       var tc = A.m.typeCharge(lignes[0].typeCharge);
+      /* UN RECORD PAR BRAS des que l'exercice en a connu plusieurs : le droit
+         masquait sinon toute la progression du gauche. */
+      var bras = [];
+      lignes.forEach(function (l) { if (bras.indexOf(l.cote) < 0) bras.push(l.cote); });
+      var plusieurs = bras.length > 1;
+      var recs = {};
+      bras.forEach(function (b) { recs[b] = record(lignes.filter(function (l) { return l.cote === b; })); });
+      function brasDe(l) { return plusieurs ? ' ' + (A.m.courtCote(l.cote) || '–') : ''; }
       var rec = record(lignes);
       var tonnages = lignes.filter(function (l) { return l.tonnage != null; });
 
@@ -59,9 +67,14 @@
           h('dd', { class: 'chiffre', text: A.m.joursDepuis(derniere.date) + ' j' }))));
 
       if (rec) {
-        c.appendChild(h('p', { class: 'note-exclus',
-          text: 'Meilleure série : ' + A.m.fmt(rec.charge, true) + (tc.unite ? ' ' + tc.unite : '')
-              + ' × ' + rec.reps + ', le ' + A.m.dateCourte(rec.date) + '.' }));
+        bras.forEach(function (b) {
+          var r = recs[b];
+          if (!r) return;
+          c.appendChild(h('p', { class: 'note-exclus',
+            text: 'Meilleure série' + (plusieurs ? ' (' + A.m.nomCote(b).toLowerCase() + ')' : '') + ' : '
+                + A.m.fmt(r.charge, true) + (tc.unite ? ' ' + tc.unite : '')
+                + ' × ' + r.reps + ', le ' + A.m.dateCourte(r.date) + '.' }));
+        });
       } else {
         c.appendChild(h('p', { class: 'note-exclus',
           text: 'Charge non chiffrée : pas de record au tonnage, les séries sont comptées telles quelles.' }));
@@ -78,7 +91,7 @@
            et une liste antéchronologique l'inverserait visuellement. */
         tonnages.slice().reverse().forEach(function (l) {
           barres.appendChild(h('div', { class: 'barre' },
-            h('span', { class: 'tab-num', text: A.m.dateCourte(l.date).replace(/ \d{4}$/, '') }),
+            h('span', { class: 'tab-num', text: A.m.dateCourte(l.date).replace(/ \d{4}$/, '') + brasDe(l) }),
             h('div', { class: 'barre-piste' },
               h('i', { class: 'gen', style: 'width:' + (l.tonnage / max * 100) + '%' })),
             h('span', { class: 'barre-val', text: A.m.fmt(Math.round(l.tonnage)) })));
@@ -94,8 +107,9 @@
       var corpsL = h('div', { class: 'carte-corps' });
 
       lignes.forEach(function (l) {
-        var estRecord = rec && l.meilleure
-          && l.meilleure.charge === rec.charge && l.meilleure.reps === rec.reps && l.date === rec.date;
+        var rb = recs[l.cote];
+        var estRecord = rb && l.meilleure
+          && l.meilleure.charge === rb.charge && l.meilleure.reps === rb.reps && l.date === rb.date;
 
         var detail = l.detail.map(function (s) {
           var t = s.texte;
@@ -105,7 +119,7 @@
         }).join('   ');
 
         corpsL.appendChild(h('div', { class: 'histo-ligne' },
-          h('span', { class: 'histo-date', text: A.m.dateCourte(l.date).replace(/ \d{4}$/, '') }),
+          h('span', { class: 'histo-date', text: A.m.dateCourte(l.date).replace(/ \d{4}$/, '') + brasDe(l) }),
           h('span', { class: 'histo-series' + (estRecord ? ' histo-record' : ''), text: detail }),
           h('span', { class: 'histo-total',
                       text: l.tonnage != null ? A.m.fmt(Math.round(l.tonnage)) + ' kg'

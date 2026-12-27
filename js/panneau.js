@@ -278,6 +278,36 @@
 
     var valider = null;
 
+    /* ANNULER ANNULE. La fiche ecrit dans l'exercice A CHAQUE APPUI (36
+       endroits) : « Annuler », la croix et le Retour gardaient donc tout, sans
+       le dire. On photographie a l'ouverture et on repose la photo si on sort
+       autrement que par « Enregistrer ».
+
+       LES SERIES N'Y SONT PAS : cette fiche ne les touche jamais, et l'ecran
+       de seance tient leurs objets — les remplacer couperait ses champs. */
+    function photo() {
+      var p = {};
+      Object.keys(exo).forEach(function (k) { if (k !== 'series') p[k] = exo[k]; });
+      return JSON.stringify(p);
+    }
+    var avant = photo(), ouverte = null, enregistre = false;
+    /* Choisir un trou RENOMME le reglage dans l'equipement, tout de suite :
+       annuler l'exercice seul le laisserait pointer un nom disparu. */
+    var renommages = [];
+    function sortir() {
+      if (enregistre) return;
+      var change = photo() !== ouverte;
+      var p = JSON.parse(avant);
+      Object.keys(exo).forEach(function (k) { if (k !== 'series' && !(k in p)) delete exo[k]; });
+      Object.keys(p).forEach(function (k) { exo[k] = p[k]; });
+      if (!change) return;
+      renommages.reverse().forEach(function (r) {
+        A.m.majReglageOutil(etat(), r.outil, r.nom, null, r.id);
+      });
+      A.store.sauver(true);        /* un appui a pu partir sur le disque entre-temps */
+      A.ui.toast('Modifications annulées.');
+    }
+
     ouvrirPanneau(titre, function (c, fermer) {
       var champNom = h('input', { class: 'champ', value: exo.nom || '',
                                   placeholder: 'Curl marteau fat grip', inputmode: 'text' });
@@ -1401,6 +1431,7 @@
               }
               /* `null` EN MUSCLES : le renommage ne touche pas à ce que
                  l'accessoire avait posé. Passer [] les effacerait. */
+              if (rgPose) renommages.push({ outil: nomOutil, nom: rgPose.nom, id: rgPose.id });
               A.m.majReglageOutil(etat(), nomOutil, neuf, null,
                                   rgPose ? rgPose.id : null);
               A.m.poserReglage(exo, nomOutil, neuf);
@@ -2069,10 +2100,14 @@
       { nom: 'Annuler', action: function (fermer) { fermer(); } },
       { nom: 'Enregistrer', classe: 'bt-primaire', action: function (fermer) {
           if (valider && !valider()) return;
+          enregistre = true;
           fermer();
           onFini && onFini(exo);
         } }
-    ]);
+    ], sortir);
+    /* PRISE APRES LA CONSTRUCTION : elle complete des champs absents, et ce
+       n'est pas une modification de l'utilisateur. */
+    ouverte = photo();
   }
 
   A.panneau = { ouvrir: ouvrirPanneau, editerExercice: editerExercice,

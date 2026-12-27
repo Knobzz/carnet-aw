@@ -66,7 +66,7 @@
       var s = exo.series[i];
       if (!s) return;
       var bt = ligne.querySelector('.serie-prec');
-      var prec = A.m.dernierePerf(etat(), exo.slug, s.type, A.m.rangParType(exo.series, i), seance.id);
+      var prec = A.m.dernierePerf(etat(), exo.slug, s.type, A.m.rangParType(exo.series, i), seance.id, exo.cote);
       var txt = A.m.texteDernierePerf(prec);
       bt.textContent = txt || '—';
       if (txt) {
@@ -131,7 +131,7 @@
        colonne d'un cran des qu'une serie etait inseree. */
     var rang = exo.series.indexOf(serie);
     var rangType = A.m.rangParType(exo.series, rang);
-    var prec = A.m.dernierePerf(etat(), exo.slug, serie.type, rangType, seance.id);
+    var prec = A.m.dernierePerf(etat(), exo.slug, serie.type, rangType, seance.id, exo.cote);
     var txtPrec = A.m.texteDernierePerf(prec);
     var btPrec = h('button', { type: 'button', class: 'serie-prec', text: txtPrec || '—' });
     if (!txtPrec) btPrec.dataset.vide = '1';
@@ -230,6 +230,15 @@
     });
     ok.addEventListener('click', function () {
       if (longFait) { longFait = false; return; }   // l'appui long a deja agi
+      /* UNE FOURCHETTE N'EST PAS UN RESULTAT. « 8-10 » recopie tel quel
+         comptait ZERO kilo, et l'ecran disait qu'il manquait une valeur. On
+         demande le nombre au lieu de l'inventer. */
+      if (!serie.faite && champs.reps && !serie.repsReel && serie.repsCible
+          && A.m.nombre(serie.repsCible) == null) {
+        A.ui.toast('Prévu : ' + serie.repsCible + '. Tape les reps que tu as faites.');
+        champs.reps.focus();
+        return;
+      }
       serie.faite = !serie.faite;
       ok.setAttribute('aria-pressed', serie.faite ? 'true' : 'false');
       ligne.classList.toggle('faite', serie.faite);
@@ -447,14 +456,10 @@
             });
           } },
         { nom: 'Dupliquer dans la séance', action: function () {
-            var copie = A.m.exerciceSeanceVierge({
-              nom: exo.nom, aw: exo.aw, typeCharge: exo.typeCharge, forces: exo.forces,
-              structures: exo.structures, outils: exo.outils, reglages: exo.reglages,
-              consigne: exo.consigne, reposSecondes: exo.reposSecondes,
-              series: exo.series.map(function (s) {
-                return { type: s.type, repsCible: s.repsCible, chargeCible: s.chargeCible };
-              })
-            });
+            /* L'EXERCICE ENTIER : la liste ecrite a la main oubliait le bras,
+               la prise, les muscles et les colonnes — une tenue dupliquee
+               pour l'autre bras redevenait charge × reps. */
+            var copie = A.m.exerciceSeanceVierge(exo);
             seance.exercices.splice(i + 1, 0, copie);
             A.m.renumeroter(seance.exercices);
             refs.exos.insertBefore(blocExercice(copie), bloc.nextSibling);
@@ -605,66 +610,7 @@
     var btFin = h('button', { class: 'bt bt-large bt-primaire', text: 'Terminer la séance' });
     btFin.addEventListener('click', function () {
       var v = A.m.volumeSeance(seance);
-      var finir = function () {
-        /* Si rien n'a ete saisi, on inscrit la duree mesuree plutot que de
-           laisser un vide : l'information existe, autant la garder. */
-        if (seance.dureeMin == null) {
-          var d = A.m.dureeReelle(seance);
-          if (d != null) seance.dureeMin = d;
-        }
-        etat().seanceEnCoursId = null;
-        A.ui.chrono.arreter();
-        A.ui.garderEcranAllume(false);
-        /* ON REGARDE CE QUE L'ECRITURE A RENDU.
-
-           Le toast annonçait « enregistree » sans jamais lire ce retour :
-           stockage plein ou bloque, la seance s'affichait quand meme dans
-           le Journal — elle vient de la MEMOIRE — et rien ne disait qu'elle
-           n'existait nulle part. On va au Journal dans les deux cas : la
-           seance est bien la sous les yeux. Ce qui change, c'est qu'on dit
-           la verite sur ce qui est ecrit. */
-        /* LE REPORT SUR LE PROGRAMME — demande de MB, 18/11.
-
-           « Il faudrait que chaque seance qui utilise un programme
-             enregistre repercute ses resultats sur le programme afin
-             d'avoir un suivi. »
-
-           AVANT L'ECRITURE, pour que les deux partent ensemble : reporter
-           puis echouer a sauver laisserait le programme modifie en memoire
-           et pas sur le disque. */
-        var report = A.m.reporterSeanceSurProgramme
-                   ? A.m.reporterSeanceSurProgramme(etat(), seance)
-                   : { exercices: 0 };
-
-        var ecrit = A.store.sauver(true);
-
-        /* UN SEUL TOAST : le second effacerait le premier, et c'est
-           l'enregistrement qui compte le plus — il dit si la seance
-           existe. Le report s'y ajoute. */
-        var dit = ecrit
-          ? 'Séance enregistrée dans le journal.'
-          : 'PAS enregistrée : ' + (A.store.panne() || 'le stockage a refusé')
-            + '. Exporte avant de fermer l’app.';
-        /* ON NE L'ANNONCE QUE SI QUELQUE CHOSE A BOUGE : une seance
-           ouverte et refermee sans rien saisir ne doit pas pretendre
-           avoir mis un programme a jour. */
-        if (ecrit && report.exercices) {
-          dit += ' Report sur « ' + report.programme + ' » : '
-               + report.exercices + ' exercice(s) mis à jour.';
-        }
-        /* CE QU'ON N'A PAS PU REPORTER SE DIT AUSSI, et on dit le FAIT,
-           pas une cause qu'on ne connait pas. Ce message annoncait
-           « l'ordre des exercices a change » : vrai du seul cas mesure
-           au depart (un exercice insere), faux des qu'on en retire un,
-           qu'on le remplace ou qu'on le renomme. Un message qui affirme
-           une cause fausse envoie chercher au mauvais endroit. */
-        if (ecrit && report.ignores && report.ignores.length) {
-          dit += ' Pas retrouvé(s) dans la séance : ' + report.ignores.join(', ')
-               + ' — ces cibles n’ont pas bougé.';
-        }
-        A.ui.toast(dit);
-        A.app.aller('journal');
-      };
+      var finir = function () { conclure(seance); };
       if (v.seriesFaites < v.series) {
         A.ui.feuille(v.series - v.seriesFaites + ' série(s) non validée(s)', [
           { nom: 'Terminer quand même', classe: 'bt-primaire', action: finir },
@@ -681,7 +627,7 @@
         var l = etat().seances, j = -1;
         for (var k = 0; k < l.length; k++) if (l[k].id === seance.id) j = k;
         if (j >= 0) l.splice(j, 1);
-        etat().seanceEnCoursId = null;
+        etat().seanceEnCoursId = suivante();
         A.ui.chrono.arreter();
         A.store.sauver(true);
         A.ui.toast('Séance supprimée.');
@@ -690,6 +636,72 @@
     hote.appendChild(btJeter);
 
     majTotaux();
+  }
+
+  /* FINIR UNE SEANCE, d'ou qu'on vienne : le bouton du bas, ou la question
+     posee sur une seance oubliee. */
+  function conclure(seance) {
+    /* Si rien n'a ete saisi, on inscrit la duree mesuree plutot que de
+       laisser un vide : l'information existe, autant la garder. */
+    if (seance.dureeMin == null) {
+      var d = A.m.dureeReelle(seance);
+      if (d != null) seance.dureeMin = d;
+    }
+    etat().seanceEnCoursId = suivante();
+    A.ui.chrono.arreter();
+    A.ui.garderEcranAllume(false);
+    /* ON REGARDE CE QUE L'ECRITURE A RENDU.
+
+       Le toast annonçait « enregistree » sans jamais lire ce retour :
+       stockage plein ou bloque, la seance s'affichait quand meme dans
+       le Journal — elle vient de la MEMOIRE — et rien ne disait qu'elle
+       n'existait nulle part. On va au Journal dans les deux cas : la
+       seance est bien la sous les yeux. Ce qui change, c'est qu'on dit
+       la verite sur ce qui est ecrit. */
+    /* LE REPORT SUR LE PROGRAMME — demande de MB, 18/11.
+
+       « Il faudrait que chaque seance qui utilise un programme
+         enregistre repercute ses resultats sur le programme afin
+         d'avoir un suivi. »
+
+       AVANT L'ECRITURE, pour que les deux partent ensemble : reporter
+       puis echouer a sauver laisserait le programme modifie en memoire
+       et pas sur le disque. */
+    var report = A.m.reporterSeanceSurProgramme
+               ? A.m.reporterSeanceSurProgramme(etat(), seance)
+               : { exercices: 0 };
+
+    var ecrit = A.store.sauver(true);
+
+    /* UN SEUL TOAST : le second effacerait le premier, et c'est
+       l'enregistrement qui compte le plus — il dit si la seance
+       existe. Le report s'y ajoute. */
+    var dit = ecrit
+      ? 'Séance enregistrée dans le journal.'
+      : 'PAS enregistrée : ' + (A.store.panne() || 'le stockage a refusé')
+        + '. Exporte avant de fermer l’app.';
+    /* ON NE L'ANNONCE QUE SI QUELQUE CHOSE A BOUGE : une seance
+       ouverte et refermee sans rien saisir ne doit pas pretendre
+       avoir mis un programme a jour. */
+    if (ecrit && report.gardes && report.gardes.length) {
+      dit += ' Charges du programme gardées, car refait depuis : ' + report.gardes.join(', ') + '.';
+    }
+    if (ecrit && report.exercices) {
+      dit += ' Report sur « ' + report.programme + ' » : '
+           + report.exercices + ' exercice(s) mis à jour.';
+    }
+    /* CE QU'ON N'A PAS PU REPORTER SE DIT AUSSI, et on dit le FAIT,
+       pas une cause qu'on ne connait pas. Ce message annoncait
+       « l'ordre des exercices a change » : vrai du seul cas mesure
+       au depart (un exercice insere), faux des qu'on en retire un,
+       qu'on le remplace ou qu'on le renomme. Un message qui affirme
+       une cause fausse envoie chercher au mauvais endroit. */
+    if (ecrit && report.ignores && report.ignores.length) {
+      dit += ' Pas retrouvé(s) dans la séance : ' + report.ignores.join(', ')
+           + ' — ces cibles n’ont pas bougé.';
+    }
+    A.ui.toast(dit);
+    A.app.aller('journal');
   }
 
   /* écran quand aucune séance n'est en cours */
@@ -759,14 +771,70 @@
     A.app.aller('seance');
   }
 
+  /* CELLE QU'ON A CHOISI DE ROUVRIR, ET LE JOUR OU ON L'A CHOISI : la question
+     ne se repose pas a chaque changement d'onglet, mais elle revient le
+     lendemain. Le jour compte, parce qu'une PWA est REPRISE, pas relancee :
+     cette memoire survit a la nuit.
+
+     `retour` : la seance laissee en plan pour en corriger une autre. On y
+     revient en finissant, sinon ses charges n'iraient jamais au programme. */
+  var rouverte = null, retour = null;
+  function reprendre(id, puis) {
+    rouverte = { id: id, jour: A.m.aujourdHui() };
+    retour = puis || null;
+    etat().seanceEnCoursId = id;
+    A.store.sauver(true);
+    A.app.aller('seance');
+  }
+
+  /* La seance a reprendre une fois celle-ci finie ou supprimee, ou null. */
+  function suivante() {
+    var id = retour;
+    retour = null;
+    return id && etat().seances.some(function (x) { return x.id === id; }) ? id : null;
+  }
+
+  /* LA QUESTION SUR UNE SEANCE OUBLIEE. Un ecran et non un message : tant
+     qu'on n'a pas choisi, rien ne peut s'ecrire a la mauvaise date. */
+  function demander(conteneur, se) {
+    refs = null; seance = null;
+    A.ui.garderEcranAllume(false);
+    A.ui.vider(conteneur);
+    var v = A.m.volumeSeance(se);
+    conteneur.appendChild(h('div', { class: 'vide', style: 'border-style:solid' },
+      h('strong', { text: 'Séance du ' + A.m.jourSemaine(se.date) + ' ' + A.m.dateCourte(se.date) + ' restée ouverte' }),
+      (se.programmeNom || 'Séance libre') + ', ' + v.seriesFaites + ' série(s) faite(s) sur ' + v.series + '.'));
+    function bouton(texte, classe, action) {
+      var b = h('button', { class: 'bt bt-large ' + classe, style: 'margin-top:8px', text: texte });
+      b.addEventListener('click', action);
+      conteneur.appendChild(b);
+    }
+    /* LA REDATER N'EST PROPOSE QUE SI ELLE EST VIDE : sinon le travail deja
+       fait ce jour-la changerait de date avec elle. */
+    if (!A.m.seanceIntacte(se)) {
+      bouton('La terminer', 'bt-primaire', function () { conclure(se); });
+    } else {
+      bouton('La faire aujourd’hui', 'bt-primaire', function () {
+        se.date = A.m.aujourdHui();
+        se.heure = new Date().toISOString();
+        reprendre(se.id);
+      });
+    }
+    bouton('La rouvrir sans changer sa date', '', function () { reprendre(se.id); });
+  }
+
   function rendre(conteneur) {
     var e = etat();
-    if (e.seanceEnCoursId) monter(conteneur, e.seanceEnCoursId);
-    else accueil(conteneur);
+    var id = e.seanceEnCoursId;
+    if (!id) { rouverte = null; accueil(conteneur); return; }
+    var se = e.seances.filter(function (x) { return x.id === id; })[0];
+    var choisie = rouverte && rouverte.id === id && rouverte.jour === A.m.aujourdHui();
+    if (se && !choisie && A.m.seanceOubliee(se)) demander(conteneur, se);
+    else monter(conteneur, id);
   }
 
   A.vues = A.vues || {};
-  A.vues.seance = { rendre: rendre, lancer: lancer, monter: monter,
+  A.vues.seance = { rendre: rendre, lancer: lancer, monter: monter, reprendre: reprendre,
                     titre: function () {
                       var e = etat();
                       return e.seanceEnCoursId ? 'Séance en cours' : 'Séance';

@@ -2025,9 +2025,11 @@
              'sans proposer une seule puce : il n’y a rien à choisir');
 
       /* On ajoute l'outil qui en a : la rangée doit apparaître seule. */
-      brouillon.outils = ['Dumbbell', 'Titan Grip'];
+      /* APRES la fermeture : depuis la 1.94.0 la croix annule, donc un
+         changement pose pendant que la fiche est ouverte serait defait. */
       var fermer1 = pan.querySelector('.panneau-entete .bt-icone');
       if (fermer1) fermer1.click();
+      brouillon.outils = ['Dumbbell', 'Titan Grip'];
       return attendre(80);
     }).then(function () {
       fen.App.panneau.editerExercice(brouillon, { titre: 'Essai' }, function () {});

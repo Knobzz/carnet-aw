@@ -26,6 +26,16 @@
             + (dureeAffichee != null ? ' · ' + dureeAffichee + ' min' + (mesuree ? ' (mesurée)' : '') : '')
             + (se.rpeGlobal ? ' · RPE ' + se.rpeGlobal : '') }));
 
+      /* LA DATE SE CORRIGE, comme pour la recup et le sparring. Une seance
+         terminee le lendemain n'etait reparable qu'en la supprimant. */
+      var champDate = h('input', { class: 'champ', type: 'date', value: se.date, max: A.m.aujourdHui() });
+      champDate.addEventListener('change', function () {
+        if (!champDate.value || champDate.value > A.m.aujourdHui()) { champDate.value = se.date; return; }
+        se.date = champDate.value;
+        A.store.sauver(true);
+      });
+      c.appendChild(A.ui.groupe('Date', champDate));
+
       /* MEME GRAMMAIRE QUE L'ECRAN SEANCE : quatrième case seulement s'il y
          a un chiffre, et la grille passe alors en 2×2 plutôt que d'écraser
          les trois autres sur 320 px. */
@@ -133,10 +143,13 @@
       var btReprendre = h('button', { class: 'bt bt-large', style: 'margin-bottom:8px',
                                       text: 'Reprendre / corriger cette séance' });
       btReprendre.addEventListener('click', function () {
-        etat().seanceEnCoursId = se.id;
-        A.store.sauver(true);
-        fermer();
-        A.app.aller('seance');
+        var autre = etat().seanceEnCoursId;
+        function rouvrir() { fermer(); A.vues.seance.reprendre(se.id, autre === se.id ? null : autre); }
+        if (!autre || autre === se.id) { rouvrir(); return; }
+        A.ui.feuille('Une séance est déjà en cours', [
+          { nom: 'Garder celle en cours', classe: 'bt-primaire', action: function () {} },
+          { nom: 'Corriger celle-ci, puis y revenir', action: rouvrir }
+        ]);
       });
       c.appendChild(btReprendre);
 
@@ -151,9 +164,9 @@
           A.store.sauver(true);
           fermer();
           A.ui.toast('Séance supprimée.');
-          surFin && surFin();
         }));
-    }, [{ nom: 'Fermer', classe: 'bt-primaire', action: function (fermer) { fermer(); surFin && surFin(); } }]);
+    }, [{ nom: 'Fermer', classe: 'bt-primaire', action: function (fermer) { fermer(); } }],
+    function () { surFin && surFin(); });   /* la croix et le Retour aussi */
   }
 
   /* ------------------------------------------------------------------
@@ -293,11 +306,10 @@
             A.store.sauver(true);
             fermer();
             A.ui.toast('Journée supprimée.');
-            surFin && surFin();
           }));
       },
-      [{ nom: 'Fermer', classe: 'bt-primaire',
-         action: function (fermer) { fermer(); surFin && surFin(); } }]);
+      [{ nom: 'Fermer', classe: 'bt-primaire', action: function (fermer) { fermer(); } }],
+      function () { surFin && surFin(); });
   }
 
   function carteRecup(se, hote) {

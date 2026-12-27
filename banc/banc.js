@@ -4692,10 +4692,10 @@
         exercices: [exo('Wrist curl', 3), exo('Side pressure à la poulie', 5),
                     exo('Curl marteau', 7)] },
       { id: 's1', type: 'sparring', date: jourIl(1), style: 'hook', rounds: 6,
-        dureeMin: 20, cote: 'droite', partenaires: 'Marc', douleurs: [] },
+        dureeMin: 20, cote: 'droit', partenaires: 'Marc', douleurs: [] },
       { id: 's2', type: 'sparring', date: jourIl(3), style: 'hook', rounds: 4,
-        dureeMin: 15, cote: 'droite', partenaires: 'Julien, Marc',
-        douleurs: [{ zone: 'coude_medial', cote: 'droite', intensite: 4 }] },
+        dureeMin: 15, cote: 'droit', partenaires: 'Julien, Marc',
+        douleurs: [{ zone: 'coude_medial', cote: 'droit', intensite: 4 }] },
       { id: 's3', type: 'sparring', date: jourIl(6), style: '', rounds: 0,
         dureeMin: 0, cote: null, partenaires: '', douleurs: [] }
     ];
@@ -5251,13 +5251,13 @@
     var cinq = A.store.vide();
     cinq.seances = [
       { id: 'm5', type: 'muscu', date: jourIl(3), heure: '', note: '',
-        douleurs: [{ zone: 'coude_medial', cote: 'droite', intensite: 3 }],
+        douleurs: [{ zone: 'coude_medial', cote: 'droit', intensite: 3 }],
         exercices: [exo('Wrist curl', ['fcr', 'fcu', 'long_palmaire'], 5)] },
       { id: 'sp1', type: 'sparring', date: jourIl(2), club: '', dureeMin: 20,
-        rounds: 5, style: 'hook', cote: 'droite', partenaires: '',
+        rounds: 5, style: 'hook', cote: 'droit', partenaires: '',
         technique: '', ressenti: '', note: '', douleurs: [] },
       { id: 'sp2', type: 'sparring', date: jourIl(1), club: '', dureeMin: 20,
-        rounds: 5, style: 'hook', cote: 'droite', partenaires: '',
+        rounds: 5, style: 'hook', cote: 'droit', partenaires: '',
         technique: '', ressenti: '', note: '', douleurs: [] }
     ];
     var r5 = rem(cinq, 30).map(function (x) { return x.id; }).sort();
@@ -5325,9 +5325,9 @@
     var eS = A.store.vide();
     eS.seances = [
       { id: 's1', type: 'sparring', date: jourIl(1), style: 'hook', rounds: 5,
-        dureeMin: 20, cote: 'droite', partenaires: '', douleurs: [] },
+        dureeMin: 20, cote: 'droit', partenaires: '', douleurs: [] },
       { id: 's2', type: 'sparring', date: jourIl(3), style: 'hook', rounds: 4,
-        dureeMin: 15, cote: 'droite', partenaires: '', douleurs: [] }
+        dureeMin: 15, cote: 'droit', partenaires: '', douleurs: [] }
     ];
     var rS = rem(eS, 30).filter(function (x) { return x.id === 'un-seul-style'; })[0];
     v.vrai(!!rS, 'deux sparrings tous en hook font paraître la remarque de '
@@ -5350,7 +5350,7 @@
        autre style l'eteint : « trop de hook » aurait demande un seuil que
        personne ne donne, et que j'aurais invente. */
     eS.seances.push({ id: 's3', type: 'sparring', date: jourIl(2), style: 'toproll',
-                      rounds: 2, dureeMin: 8, cote: 'droite', partenaires: '',
+                      rounds: 2, dureeMin: 8, cote: 'droit', partenaires: '',
                       douleurs: [] });
     v.egal(rem(eS, 30).filter(function (x) { return x.id === 'un-seul-style'; }).length, 0,
            'UN SEUL sparring dans un autre style l’éteint : le déclencheur '
@@ -5545,10 +5545,10 @@
     /* ---- 2. LE HOOK ET L'EPICONDYLE MEDIAL ---- */
     var e2 = A.store.vide();
     var sp = { id: 'sp1', type: 'sparring', date: jourIl(1), style: 'hook',
-               rounds: 5, dureeMin: 15, cote: 'droite', partenaires: '',
+               rounds: 5, dureeMin: 15, cote: 'droit', partenaires: '',
                douleurs: [] };
     var se = { id: 'm2', type: 'muscu', date: jourIl(2), heure: '', note: '',
-               douleurs: [{ zone: 'coude_medial', cote: 'droite', intensite: 4 }],
+               douleurs: [{ zone: 'coude_medial', cote: 'droit', intensite: 4 }],
                exercices: [exo('Wrist curl', ['fcr'], 2), exo('Wrist curl inversé', ['ecrl'], 2)] };
     e2.seances = [sp, se];
     var r2 = rem(e2, 30).filter(function (x) { return x.id === 'hook-medial'; });

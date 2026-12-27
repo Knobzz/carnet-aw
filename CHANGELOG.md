@@ -15,6 +15,27 @@ qui disparaît, pas la donnée.
 
 ---
 
+## 1.94.0
+
+**Un suivi juste.** Un audit complet a trouvé des chiffres faux ou trompeurs. Tes
+séances enregistrées n'ont pas été touchées : c'est leur lecture qui est corrigée.
+
+- **Corriger une vieille séance ne ramène plus ton programme en arrière.** Un
+  exercice refait depuis garde ses charges, et le message le dit.
+- **« Précédent » suit le bras.** À gauche, la charge de gauche. Si tu n'as jamais
+  fait l'exercice de ce bras, la valeur de l'autre porte un **D** ou un **G**.
+  L'historique donne une meilleure série par bras.
+- **Une séance lancée puis laissée vide n'efface plus « Précédent ».**
+- **Une séance oubliée ouverte te pose la question** au lieu de dater ton travail
+  du mauvais jour. La date d'une séance se corrige dans le Journal.
+- **Sparring : le bras droit est compté.** Il restait toujours à zéro.
+- **« Annuler » annule vraiment** dans la fiche d'un exercice. La croix et le
+  Retour aussi : seul « Enregistrer » garde les changements.
+- **Une cible comme « 8-10 »** demande les reps faites au lieu de compter 0 kg.
+- **« Dupliquer dans la séance »** garde le bras, la prise, les muscles et la durée.
+
+---
+
 ## 1.93.0
 
 **La carte d'un programme montre les charges.** Elle n'affichait que les répétitions : « 3× 10/9/8 ». Elle dit maintenant « 20-24 kg · 10/9/8 » — la charge d'abord, en plage quand elle monte d'une série à l'autre.
