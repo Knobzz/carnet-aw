@@ -12,7 +12,63 @@
   }
 
   /* Export réel : un Blob, un <a download>, et l'URL libérée après coup. */
+  /* Le banc monte cet ecran sans la coque. */
+  function occuper(oui) { if (A.app && A.app.occuper) A.app.occuper(oui); }
+
+  function telecharger(texte, nom) {
+    var url = URL.createObjectURL(new Blob([texte], { type: 'application/json' }));
+    var a = h('a', { href: url, download: nom });
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 1500);
+  }
+
+  /* LE CARNET ABIME, tout en haut tant qu'il attend. */
+  function blocAbime(hote) {
+    var q = A.store.carnetAbime();
+    if (!q) return;
+    hote.appendChild(h('div', { class: 'sous-titre', text: q.attend ? 'Récupérer mon carnet' : 'Ton ancien fichier abîmé' }));
+    if (q.attend) {
+      var dits = [];
+      if (q.repare) dits.push('Le carnet abîmé se relit en partie : ' + q.seancesReparees + ' séance(s).');
+      if (q.filet) dits.push('Le double de secours en porte ' + q.seancesFilet + '.');
+      hote.appendChild(h('div', { class: 'item-resume', style: 'margin:-3px 2px 9px',
+        text: dits.length ? dits.join(' ') + ' Le bouton réunit tout ce qui se lit, sans rien doubler. Une séance que tu avais supprimée peut revenir.'
+                          : 'Il ne se relit pas, et il n’y a pas de double de secours. Enregistre le fichier abîmé, et importe ta dernière sauvegarde si tu en as une.' }));
+      if (dits.length) {
+        var bt = h('button', { class: 'bt bt-large bt-primaire', text: 'Récupérer mon carnet' });
+        bt.addEventListener('click', function () {
+          var r = A.store.recupererCarnet();
+          if (!r) { A.ui.toast('Impossible : le téléphone a refusé d’écrire. Libère de la place, puis recommence.'); return; }
+          if (A.app && A.app.rafraichir) A.app.rafraichir(); else rendre(hote);
+          A.ui.toast('Récupéré : ' + r.seances + ' séance(s). Vérifie les dernières, puis exporte une sauvegarde.');
+        });
+        hote.appendChild(bt);
+      }
+    } else {
+      hote.appendChild(h('div', { class: 'item-resume', style: 'margin:-3px 2px 9px',
+        text: 'Ton carnet est récupéré. Ce fichier ne sert que s’il manque quelque chose.' }));
+    }
+    var brut = h('button', { class: 'bt bt-large', style: 'margin-top:8px', text: 'Enregistrer le fichier abîmé' });
+    brut.addEventListener('click', function () {
+      try { telecharger(q.brut, 'carnet-aw-abime-' + A.m.aujourdHui() + '.json'); A.ui.toast('Fichier abîmé enregistré.'); }
+      catch (e) { A.ui.toast('Le navigateur a refusé le téléchargement.'); }
+    });
+    hote.appendChild(brut);
+    hote.appendChild(A.ui.confirmer2(h('button', { class: 'bt bt-large bt-danger', style: 'margin-top:8px', text: 'Effacer le fichier abîmé' }),
+        'Appuyer encore pour effacer', function () {
+          A.store.effacerAbime();
+          if (A.app && A.app.rafraichir) A.app.rafraichir(); else rendre(hote);
+        }));
+  }
+
   function exporter() {
+    /* UN EXPORT VIDE garde comme sauvegarde est pire que pas d'export. */
+    var q = A.store.carnetAbime();
+    if (q && q.attend && !A.store.substance(etat())) {
+      A.ui.toast('Il n’y a rien à exporter : récupère d’abord ton carnet, tout en haut.');
+      return;
+    }
     var texte;
     try {
       texte = JSON.stringify(etat(), null, 2);
@@ -21,12 +77,7 @@
       return;
     }
     try {
-      var blob = new Blob([texte], { type: 'application/json' });
-      var url = URL.createObjectURL(blob);
-      var a = h('a', { href: url, download: nomFichier() });
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 1500);
+      telecharger(texte, nomFichier());
       /* ON NOTE APRES LE TELECHARGEMENT, jamais avant : un export qu'on
          croit fait est pire que pas d'export du tout. */
       if (A.store.noterExport) A.store.noterExport();
@@ -701,6 +752,7 @@
        Ce qu'on fait SOUVENT n'est pas ce qu'on doit voir en PREMIER quand
        l'oubli coute un carnet.
        ================================================================ */
+    blocAbime(hote);
     hote.appendChild(h('div', { class: 'sous-titre', text: 'Sauvegarde' }));
     hote.appendChild(h('div', { class: 'item-resume', style: 'margin:-3px 2px 9px',
       /* COUPE LE 04/11 a la demande de MB. Ce qui part : « un export
@@ -779,7 +831,9 @@
       fich.value = '';
     });
     var btImp = h('button', { class: 'bt bt-large', text: 'Importer une sauvegarde' });
-    btImp.addEventListener('click', function () { fich.click(); });
+    fich.addEventListener('change', function () { occuper(false); });
+    fich.addEventListener('cancel', function () { occuper(false); });
+    btImp.addEventListener('click', function () { occuper(true); fich.click(); });
     hote.appendChild(btImp);
     hote.appendChild(fich);
 
@@ -805,7 +859,9 @@
         var btAct = h('button', { class: 'bt bt-large', style: 'margin-bottom:8px',
                                   text: 'Choisir le fichier \u00e0 tenir \u00e0 jour' });
         btAct.addEventListener('click', function () {
+          occuper(true);
           A.store.choisirFichier().then(function (r) {
+            occuper(false);
             if (r.ok) A.ui.toast('Fichier choisi. Il sera tenu \u00e0 jour tout seul.');
             else if (r.raison === 'annule') A.ui.toast('Annul\u00e9.');
             else A.ui.toast('\u00c9chec : ' + r.raison);

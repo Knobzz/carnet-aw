@@ -191,7 +191,10 @@
     toastN.textContent = msg;
     toastN.classList.add('visible');
     clearTimeout(toastT);
-    toastT = setTimeout(function () { toastN.classList.remove('visible'); }, 2600);
+    /* LE TEMPS DE LE LIRE, telephone a bout de bras : la fin d'une seance peut
+       faire deux cents signes, et tous partaient en 2,6 s. Douze au plus. */
+    toastT = setTimeout(function () { toastN.classList.remove('visible'); },
+      Math.min(12000, Math.max(2600, 1000 + String(msg).length * 60)));
   }
 
   /* ---------- confirmation en deux temps ----------

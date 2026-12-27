@@ -1745,6 +1745,8 @@ div.records-ligne { cursor: default; }
 .phases .la small { color: var(--sur-bleu); }
 .grille-phases { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 
+.maj-prete { border-color: var(--bleu); color: var(--bleu); margin-bottom: 12px; }
+
 .disques-dit { font-size: 1.15rem; font-weight: 700; margin: 0 0 14px; }
 .disques-ajout { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
 .item-ligne .deux-bras > span { display: block; white-space: pre; }

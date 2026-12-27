@@ -2101,8 +2101,24 @@
       { nom: 'Enregistrer', classe: 'bt-primaire', action: function (fermer) {
           if (valider && !valider()) return;
           enregistre = true;
+          var ancienNom = JSON.parse(avant).nom, dejaLa = A.m.usagesExercice(etat(), exo.nom, exo);
           fermer();
           onFini && onFini(exo);
+          if (!ancienNom || !A.m.slug(exo.nom) || A.m.slug(ancienNom) === A.m.slug(exo.nom)) return;
+          var u = A.m.usagesExercice(etat(), ancienNom);
+          if (!u.seances && !u.programmes) return;
+          function compter(n, mot) { return n ? n + ' ' + mot + (n > 1 ? 's' : '') : ''; }
+          var ou = [compter(u.seances, 'séance'), compter(u.programmes, 'programme')].filter(Boolean).join(' et ');
+          A.ui.feuille('« ' + ancienNom + ' » est encore dans ' + ou + '. C’est le même exercice que « ' + exo.nom + ' » ?'
+            + (dejaLa.seances ? ' « ' + exo.nom + ' » a déjà ' + compter(dejaLa.seances, 'séance') + ' : les deux historiques n’en feront plus qu’un, sans retour possible.' : ''), [
+            { nom: 'Oui, garder son historique', classe: 'bt-primaire', action: function () {
+                A.m.renommerExercice(etat(), ancienNom, exo.nom);
+                A.store.sauver(true);
+                onFini && onFini(exo);
+                A.ui.toast('Renommé partout. Son historique suit.');
+              } },
+            { nom: 'Non, c’en est un autre', action: function () {} }
+          ]);
         } }
     ], sortir);
     /* PRISE APRES LA CONSTRUCTION : elle complete des champs absents, et ce

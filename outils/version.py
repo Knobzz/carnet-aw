@@ -22,6 +22,8 @@ qu'un fichier a bougé et que ce script doit être relu, pas contourné.
 Il a déjà refusé d'écrire une fois, à l'arrivée de js/vue-recup.js : c'est ce
 qu'on lui demande.
 """
+import base64
+import hashlib
 import io
 import os
 import re
@@ -63,6 +65,44 @@ def etat():
     return vu
 
 
+def empreintes(racine=RACINE):
+    """Le texte des empreintes de sw.js, telles que le site publie les fichiers.
+
+    LF partout : c'est ce que .gitattributes met dans le depot, donc ce que
+    GitHub Pages sert. Une image est lue telle quelle.
+    """
+    with io.open(os.path.join(racine, 'sw.js'), encoding='utf-8') as f:
+        liste = re.search(r'var FICHIERS = \[(.*?)\];', f.read(), re.S).group(1)
+    lignes = []
+    for rel in re.findall(r"^\s*'([^']+)'", liste, re.M):
+        if rel == './':
+            continue
+        with io.open(os.path.join(racine, rel), 'rb') as f:
+            brut = f.read()
+        if not rel.endswith('.png'):
+            brut = brut.replace(b'\r\n', b'\n')
+        lignes.append("  '%s': 'sha256-%s'" % (rel, base64.b64encode(hashlib.sha256(brut).digest()).decode('ascii')))
+    return '/*EMPREINTES*/\n' + ',\n'.join(lignes) + '\n/*FIN*/'
+
+
+ZONE = re.compile(r'/\*EMPREINTES\*/.*?/\*FIN\*/', re.S)
+
+
+def poser_empreintes(racine=RACINE):
+    p = os.path.join(racine, 'sw.js')
+    with io.open(p, encoding='utf-8') as f:
+        s = f.read()
+    neuf = empreintes(racine)
+    with io.open(p, 'w', encoding='utf-8', newline='') as f:
+        f.write(ZONE.sub(lambda m: neuf, s))
+
+
+def empreintes_justes(racine=RACINE):
+    with io.open(os.path.join(racine, 'sw.js'), encoding='utf-8') as f:
+        m = ZONE.search(f.read())
+    return bool(m) and m.group(0) == empreintes(racine)
+
+
 def rapport(vu):
     total = 0
     versions = set()
@@ -92,6 +132,10 @@ def main():
             return 1
 
     if len(sys.argv) < 2:
+        if not empreintes_justes():
+            sys.stdout.write('\nATTENTION : un fichier a change depuis la derniere pose. LIVRER AINSI\n'
+                             'BLOQUERAIT LA MISE A JOUR sur tous les telephones. Reposer la version.\n')
+            return 1
         sys.stdout.write('\nCoherent. Pour poser une version : python outils/version.py 1.1.0\n')
         return 0
 
@@ -106,6 +150,9 @@ def main():
         texte, n = motif.subn(lambda m: remplacer(neuve), texte)
         ecrire(rel, texte)
         poses += n
+
+    # EN DERNIER : index.html et js/app.js viennent de changer.
+    poser_empreintes()
 
     sys.stdout.write('\nVersion %s posee :\n' % neuve)
     rapport(etat())

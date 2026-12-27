@@ -185,19 +185,9 @@
           var i = prog.exercices.indexOf(ep);
           A.ui.feuille(ep.nom, [
             { nom: 'Modifier l’exercice', action: function () {
-                A.panneau.editerExercice(ep, {}, function () {
-                  titre.textContent = ep.nom;
-                  tc = A.m.typeCharge(ep.typeCharge);
-                  majJetons(); majMeta(); majEntete();
-                  consigne.textContent = ep.consigne || '';
-                  consigne.style.display = ep.consigne ? '' : 'none';
-                  /* Les colonnes ont pu changer : les lignes portent d'autres
-                     champs. Le panneau vient de se fermer, personne ne tape. */
-                  A.ui.vider(listeSeries);
-                  ep.series.forEach(function (sp) { listeSeries.appendChild(lignePlan(ep, sp, listeSeries)); });
-                  renumPlan(ep, listeSeries);
-                  sauver(true);
-                });
+                /* TOUTE LA LISTE : renommer peut changer aussi l'autre bras. Le
+                   panneau vient de se fermer, personne ne tape. */
+                A.panneau.editerExercice(ep, {}, function () { sauver(true); refaireListe(); });
               } },
             { nom: A.m.groupesBras(prog.exercices).some(function (g) { return g.length === 2 && g.indexOf(ep) >= 0; })
                 ? 'Séparer les deux bras'

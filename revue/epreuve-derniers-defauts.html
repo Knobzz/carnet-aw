@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Épreuve — les derniers défauts de l'audit</title>
+<!-- 1.99.0, 2026-12-27. Bac à sable seulement (clé carnet-aw-bac).
+     Chute : ?racine=../_avant_199/ (la 1.98.0) : git archive ade7792 | tar -x -C _avant_199
+
+     LE SERVICE WORKER EST JOUÉ HORS NAVIGATEUR : son vrai texte, dans un faux
+     téléphone (caches, réseau, écouteurs). C'est la seule façon de jouer un réseau
+     qui ne répond jamais — et sur localhost il garde exprès le réseau d'abord. -->
+<style>
+ body{font:14px/1.5 system-ui,sans-serif;margin:0;padding:14px;background:#111;color:#eee}
+ h1{font-size:17px;margin:0} h2{font-size:14px;margin:14px 0 4px}
+ .l{font:12.5px ui-monospace,monospace;white-space:pre-wrap}.ok{color:#7ee08a}.ko{color:#ff8d8d}
+ iframe{position:fixed;left:0;top:0;width:390px;height:844px;border:0;opacity:0;pointer-events:none}
+</style></head><body>
+<h1>Ouvrir, renommer, récupérer, lire</h1><p id="score">en cours…</p><div id="s"></div>
+<script>
+(async function () {
+  'use strict';
+  var S = document.getElementById('s'), bons = 0, total = 0;
+  var q = /[?&]racine=([^&]+)/.exec(location.search), R = '../';
+  if (q && /^\.\.\/[A-Za-z0-9_\-]+\/$/.test(decodeURIComponent(q[1]))) R = decodeURIComponent(q[1]);
+  function ligne(c, t) { var d = document.createElement('div'); d.className = 'l ' + c; d.textContent = t; S.appendChild(d); }
+  function egal(o, a, t) { total++; var ok = String(o) === String(a); if (ok) bons++;
+    ligne(ok ? 'ok' : 'ko', (ok ? '✓ ' : '✗ ') + t + (ok ? '' : '\n    attendu ' + a + ' · obtenu ' + o)); }
+  function vrai(o, t) { egal(!!o, true, t); }
+  function pause(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function vider() { Object.keys(localStorage).forEach(function (k) { if (k.indexOf('carnet-aw-bac') === 0) localStorage.removeItem(k); }); }
+  async function monter() {
+    var h = (await (await fetch(R + 'index.html?t=' + Date.now())).text()).replace(/\?v=[^"'&]*/g, '?v=' + Date.now() + Math.random())
+      .replace(/<head([^>]*)>/i, '<head$1><base href="' + R + '"><scr' + 'ipt>window.__BAC_A_SABLE=1;</scr' + 'ipt>');
+    var f = document.createElement('iframe'); document.body.appendChild(f);
+    await new Promise(function (r) { f.onload = r; f.srcdoc = h; }); await pause(200); f.onload = null; return f;
+  }
+  function titre(t) { var h = document.createElement('h2'); h.textContent = t; S.appendChild(h); }
+  async function cas(t, corps, avant) {
+    titre(t); vider(); if (avant) avant(); var f = null;
+    try { f = await monter(); await corps(f.contentWindow, f.contentWindow.App, f.contentWindow.App.m); }
+    catch (e) { total++; ligne('ko', '✗ CE CAS A PLANTÉ : ' + e.message); }
+    if (f) f.remove(); await pause(300);
+  }
+  function haut(w) { return [].slice.call(w.document.querySelectorAll('.popo, .panneau')).pop() || w.document; }
+  function bt(w, t) { return [].filter.call(haut(w).querySelectorAll('button'), function (b) { return b.offsetHeight && b.textContent.trim().indexOf(t) === 0; })[0]; }
+  async function tap(w, t) { var b = bt(w, t); if (!b) throw new Error('pas de bouton « ' + t + ' »'); b.click(); await pause(80); }
+
+  /* ---------- le faux téléphone ---------- */
+  var texteSW = await (await fetch(R + 'sw.js?t=' + Date.now())).text(), V = /carnet-aw-v([0-9.]+)/.exec(texteSW)[1], O = 'https://exemple.github.io', B = O + '/carnet-aw/';
+  function Req(u, o) { this.url = new URL(typeof u === 'string' ? u : u.url, B).href; this.method = 'GET'; this.mode = (o && o.mode) || (u && u.mode) || 'no-cors'; this.cache = o && o.cache; this.integrity = (o && o.integrity) || ''; }
+  function Rep(t, ok) { this.t = t; this.ok = ok !== false; } Rep.prototype.clone = function () { return new Rep(this.t, this.ok); }; Rep.prototype.text = function () { return Promise.resolve(this.t); }; Rep.error = function () { return new Rep('ERREUR', false); };
+  function telephone(source, reseau, magasins) {
+    var ec = {}, saute = 0, appels = [], empreintes = [], net = function (r) { var q = new Req(r); appels.push(q.url.replace(B, '')); empreintes.push(q.integrity || (r && r.integrity) || ''); return reseau(q.url.replace(B, '')); };
+    function cle(k) { var u = new URL(typeof k === 'string' ? k : k.url, B); return u.origin + u.pathname; }
+    var caches = { open: function (n) { var m = magasins[n] = magasins[n] || {}; return Promise.resolve({ put: function (k, r) { m[cle(k)] = r; return Promise.resolve(); }, match: function (k) { return Promise.resolve(m[cle(k)]); }, keys: function () { return Promise.resolve(Object.keys(m).map(function (u) { return new Req(u); })); } }); },
+      keys: function () { return Promise.resolve(Object.keys(magasins)); }, delete: function (n) { delete magasins[n]; return Promise.resolve(true); }, match: function (k) { for (var n in magasins) if (magasins[n][cle(k)]) return Promise.resolve(magasins[n][cle(k)]); return Promise.resolve(undefined); } };
+    var self = { location: { href: B + 'sw.js', origin: O, hostname: 'exemple.github.io' }, addEventListener: function (n, f) { ec[n] = f; }, skipWaiting: function () { saute++; return Promise.resolve(); }, clients: { claim: function () { return Promise.resolve(); } } };
+    new Function('self', 'caches', 'fetch', 'Request', 'Response', source)(self, caches, net, Req, Rep);
+    return { appels: appels, empreintes: empreintes, saute: function () { return saute; },
+      evt: function (n, d) { var p = Promise.resolve(); if (ec[n]) ec[n](Object.assign({ waitUntil: function (x) { p = x; } }, d)); return p; },
+      demander: function (u, mode) { var p = null, req = new Req(u, { mode: mode }); ec.fetch({ request: req, respondWith: function (x) { p = x; }, waitUntil: function () {} });
+        return Promise.race([p, pause(400).then(function () { return new Rep('RIEN APRÈS 400 ms', false); })]); } };
+  }
+  var page = function (v) { return '<link href="css/app.css?v=' + v + '">'; };
+  var bon = function (v) { return function (u) { return Promise.resolve(new Rep(/^(index\.html|)(\?|$)/.test(u) ? page(v) : u.split('?')[0] + ' ' + v)); }; };
+  var jamais = function () { return new Promise(function () {}); };
+
+  titre('1. L’application s’ouvre sans attendre le réseau');
+  try {
+    var mag = {}, t1 = telephone(texteSW, bon(V), mag); await t1.evt('install'); await t1.evt('activate');
+    var t2 = telephone(texteSW, jamais, mag); egal((await t2.demander(B, 'navigate')).t, page(V), 'réseau qui ne répond jamais : la page s’affiche');
+    egal((await t2.demander(B + 'js/model.js?v=' + V)).t, 'js/model.js ' + V, 'et ses fichiers aussi'); egal((await t2.demander(B + 'index.html', 'navigate')).t, page(V), 'par l’icône de l’écran d’accueil aussi');
+    var t3 = telephone(texteSW, function () { return Promise.reject(new Error('hors ligne')); }, mag); egal((await t3.demander(B, 'navigate')).t, page(V), '[temoin] hors ligne, comme avant');
+    egal((await telephone(texteSW, bon('9.9.9'), mag).demander(B + 'js/model.js?v=9.9.9')).t, 'js/model.js 9.9.9', 'un fichier d’une autre version vient du réseau'); egal(mag['carnet-aw-v' + V][B + 'js/model.js'].t, 'js/model.js ' + V, 'et ne prend pas la place de celui d’ici');
+  } catch (e) { total++; ligne('ko', '✗ PLANTÉ : ' + e.message); }
+
+  titre('2. Une mise à jour arrive entière, et au bon moment');
+  try {
+    var m2 = {}; m2['carnet-aw-v1.0.0'] = {}; m2['carnet-aw-v1.0.0'][B + 'icones/muscle-fcr.png'] = new Rep('planche');
+    var n1 = telephone(texteSW, bon(V), m2); await n1.evt('install'); egal(n1.saute(), 0, 'elle s’installe et attend : rien ne change sous les doigts'); vrai(m2['carnet-aw-v1.0.0'], '[temoin] l’ancienne est encore là');
+    await n1.evt('message', { data: 'passer' }); egal(n1.saute(), 1, 'elle passe quand la page le dit'); await n1.evt('activate'); egal(Object.keys(m2).join(), 'carnet-aw-v' + V, 'et remplace l’ancienne'); vrai(m2['carnet-aw-v' + V][B + 'icones/muscle-fcr.png'], 'les planches de muscles déjà vues restent hors ligne');
+    var m3 = {}, e1 = ''; try { await telephone(texteSW, bon('1.0.0'), m3).evt('install'); } catch (e) { e1 = e.message; } vrai(e1, 'le serveur rend encore l’ancienne page : l’installation échoue, et sera retentée');
+    var e2 = ''; try { await telephone(texteSW, function (u) { return Promise.resolve(new Rep(/model/.test(u) ? '' : page(V), !/model/.test(u))); }, {}).evt('install'); } catch (e) { e2 = e.message; } vrai(e2, 'un fichier manquant aussi : jamais une moitié de version');
+    egal(n1.empreintes.length > 15 && n1.empreintes.every(function (x) { return /^sha256-/.test(x); }), true, 'chaque fichier est demandé avec son empreinte');
+    var zone = /var EMPREINTES = \{([\s\S]*?)\};/.exec(texteSW), fausses = [], nb = 0;
+    if (zone) for (var pa of zone[1].match(/'[^']+': 'sha256-[^']+'/g) || []) { var nm = /'([^']+)': '(sha256-[^']+)'/.exec(pa), bu = await (await fetch(R + nm[1] + '?t=' + Date.now())).arrayBuffer(), di = await crypto.subtle.digest('SHA-256', bu); nb++; if ('sha256-' + btoa(String.fromCharCode.apply(null, new Uint8Array(di))) !== nm[2]) fausses.push(nm[1]); }
+    egal(nb + ' fichiers, fausses : ' + fausses.join(), n1.empreintes.length - 1 + ' fichiers, fausses : ', 'et chaque empreinte est celle du fichier livré');
+  } catch (e) { total++; ligne('ko', '✗ PLANTÉ : ' + e.message); }
+
+  await cas('3. La page choisit le moment', async function (w, A, m) {
+    var poste = [], attend = { postMessage: function (x) { poste.push(x); } }, src = await (await fetch(R + 'js/app.js?t=' + Date.now())).text();
+    vrai(/rienEnCours/.test(src), 'elle demande si quelque chose est en cours'); var cache = false, ecoute = {}, reg = { waiting: attend, addEventListener: function () {}, update: function () { return Promise.resolve(); } };
+    Object.defineProperty(w.navigator, 'serviceWorker', { configurable: true, value: { controller: {}, addEventListener: function (n, f) { ecoute[n] = f; }, register: function () { return Promise.resolve(reg); } } });
+    Object.defineProperty(w.document, 'visibilityState', { configurable: true, get: function () { return cache ? 'hidden' : 'visible'; } });
+    A.vues.seance.lancer(null); A.app.suivreLesVersions(); await pause(60); egal(poste.length, 0, 'pendant une séance : elle attend'); vrai(/Nouvelle version prête/.test(w.document.body.textContent), 'et propose un bouton');
+    cache = true; w.document.dispatchEvent(new w.Event('visibilitychange')); await pause(30); egal(poste.length, 0, 'même en arrière-plan, la séance passe avant'); cache = false;
+    A.store.etat().seanceEnCoursId = null; A.vues.corps.douleur(null); await pause(40); cache = true; w.document.dispatchEvent(new w.Event('visibilitychange')); await pause(30); egal(poste.length, 0, 'une fiche ouverte aussi'); haut(w).querySelector('.bt-icone').click(); await pause(300);
+    A.app.occuper(true); w.document.dispatchEvent(new w.Event('visibilitychange')); await pause(30); egal(poste.length, 0, 'pendant qu’Android montre le choix d’un fichier aussi'); A.app.occuper(false);
+    A.app.aller('reglages'); await pause(60); w.document.querySelector('.champ-retour').value = 'mon texte'; w.document.dispatchEvent(new w.Event('visibilitychange')); await pause(30); egal(poste.length, 0, 'et pendant un texte pas encore envoyé'); A.app.aller('suivi'); await pause(40);
+    m.poserPesee(A.store.etat(), '2026-12-20', 78); var ls = w.Storage.prototype.setItem; w.Storage.prototype.setItem = function () { throw new Error('plein'); }; w.document.dispatchEvent(new w.Event('visibilitychange')); await pause(30); egal(poste.length, 0, 'téléphone plein : ce qui n’est pas écrit n’est pas jeté'); w.Storage.prototype.setItem = ls; A.store.sauver(true);
+    w.document.dispatchEvent(new w.Event('visibilitychange')); await pause(30); egal(poste.join(), 'passer', 'rien en cours, application en arrière-plan : elle se pose');
+  });
+
+  await cas('4. Renommer garde l’historique', async function (w, A, m) {
+    function carnet() { var e = A.store.vide(), p = m.programme('P'); p.exercices = [m.exerciceProgramme({ nom: 'Curl marto', cote: 'gauche', series: [{ chargeCible: '20', repsCible: '8' }] }), m.exerciceProgramme({ nom: 'Curl marto', cote: 'droit', series: [{ chargeCible: '24', repsCible: '8' }] })]; e.programmes = [p];
+      for (var i = 1; i < 4; i++) { var s = m.seanceMuscu(p); s.date = '2026-11-0' + i; s.exercices.forEach(function (x) { x.series[0].chargeReel = '2' + i; x.series[0].repsReel = '8'; x.series[0].faite = true; }); e.seances.push(s); } m.majCatalogue(e, p.exercices[0]); e.exercices[0].montage = { support: '10' }; A.store.remplacer(e); return A.store.etat(); }
+    async function renommer(n) { var c = haut(w).querySelector('.champ'); c.value = n; c.dispatchEvent(new w.Event('input')); await tap(w, 'Enregistrer'); await pause(300); }
+    var e = carnet(); A.app.aller('programmes'); await tap(w, 'Modifier'); await pause(150); haut(w).querySelector('.exo .bt-icone').click(); await pause(60); await tap(w, 'Modifier l’exercice'); await renommer('Curl marteau');
+    vrai(/encore dans 3 séances et 1 programme/.test(haut(w).textContent), 'il dit où l’ancien nom vit encore, et demande'); await tap(w, 'Oui, garder');
+    egal(m.historiqueExercice(e, 'curl marteau').length + '/' + m.historiqueExercice(e, 'curl marto').length, '6/0', 'l’historique suit, les deux bras'); egal(e.programmes[0].exercices.map(function (x) { return x.nom; }).join(), 'Curl marteau,Curl marteau', 'le programme aussi'); egal((haut(w).textContent.match(/Curl marteau/g) || []).length >= 2 && !/Curl marto/.test(haut(w).textContent), true, 'et l’écran');
+    egal(e.exercices.map(function (x) { return x.nom + (x.montage || {}).support; }).join(), 'Curl marteau10', 'le poids de la barre aussi, sans doublon au catalogue'); egal(e.seances[0].exercices[0].series[0].chargeReel, '21', '[temoin] aucune valeur n’a bougé'); haut(w).querySelector('.bt-icone').click(); await pause(300);
+    e = carnet(); A.vues.seance.lancer(e.programmes[0]); await pause(80); w.document.querySelector('.exo .bt-icone').click(); await pause(60); await tap(w, 'Modifier l’exercice'); await renommer('Autre chose'); await tap(w, 'Non'); egal(m.historiqueExercice(e, 'curl marto').length + '/' + m.historiqueExercice(e, 'autre chose').length, '6/0', 'sur un non, l’ancien garde tout'); await pause(60);
+    w.document.querySelector('.exo .bt-icone').click(); await pause(60); await tap(w, 'Modifier l’exercice'); await renommer('Autre Chose'); vrai(!w.document.querySelector('.popo'), '[temoin] changer une majuscule ne demande rien');
+    e = carnet(); var s = m.seanceMuscu(null); s.exercices = [m.exerciceSeanceVierge({ nom: 'Curl marteau' })]; s.exercices[0].series[0].repsReel = '5'; s.exercices[0].series[0].faite = true; e.seances.push(s); A.vues.seance.lancer(e.programmes[0]); await pause(80); w.document.querySelector('.exo .bt-icone').click(); await pause(60); await tap(w, 'Modifier l’exercice'); await renommer('Curl marteau'); vrai(/a déjà 1 séance.*sans retour/.test(haut(w).textContent), 'réunir deux historiques prévient que c’est définitif'); await tap(w, 'Non');
+    e = carnet(); A.vues.seance.lancer(e.programmes[0]); await pause(80); w.document.querySelector('.serie.active')._valider(); w.document.querySelector('.exo .bt-icone').click(); await pause(60); await tap(w, 'Modifier l’exercice'); await renommer('Nom tout neuf'); vrai(/encore dans/.test(haut(w).textContent) && !/sans retour/.test(haut(w).textContent), 'l’exercice qu’on corrige ne se compte pas lui-même');
+  });
+
+  var plein = '';
+  await cas('5. Un carnet abîmé se récupère', async function (w, A, m) {
+    var e = A.store.vide(); for (var i = 0; i < 30; i++) { var s = m.seanceSparring(); s.date = '2026-10-' + (i < 9 ? '0' : '') + (i + 1); s.note = 'a, "b" {c} [d] \\ é ' + i; e.seances.push(s); } m.poserPesee(e, '2026-10-01', 80); A.store.remplacer(e); A.store.sauver(true); plein = localStorage.getItem('carnet-aw-bac');
+    var rate = 0, n; for (n = 200; n < plein.length; n += 97) { var o = A.store.reparerJson(plein.slice(0, n)); if (!o) rate++; else (o.seances || []).forEach(function (x, k) { if (x.note != null && x.note !== e.seances[k].note) rate++; }); } egal(rate, 0, 'coupé n’importe où, il se relit, et rien n’est inventé');
+    egal(JSON.stringify(A.store.reparerJson(plein)) === plein, true, '[temoin] un carnet sain n’est pas touché'); egal(A.store.reparerJson('n’importe quoi'), null, '[temoin] et un fichier sans rien rend null');
+  });
+  await cas('6. …depuis Réglages, avec tout ce qui se lit', async function (w, A, m) {
+    vrai(/Récupérer mon carnet/.test(w.document.body.textContent) && !/exporte une sauvegarde/.test(w.document.querySelector('.bandeau-panne').textContent), 'l’alerte dit où aller, et n’envoie plus exporter du vide');
+    m.poserPesee(A.store.etat(), '2026-12-20', 78); A.store.sauver(true); A.app.aller('suivi'); await pause(80); vrai(/ancien carnet abîmé attend/.test(w.document.querySelector('.bandeau-panne').textContent), 'une saisie n’éteint pas l’alerte, mais elle ne dit plus « ne s’ouvre pas »');
+    A.app.aller('reglages'); await pause(80); vrai(!w.document.querySelector('.bandeau-panne'), 'dans Réglages, elle laisse voir le bloc');
+    vrai(/se relit en partie : \d+ séance/.test(w.document.body.textContent) && /double de secours en porte 30/.test(w.document.body.textContent), 'il annonce ce qui se relit'); await tap(w, 'Récupérer mon carnet'); await pause(150); var e = A.store.etat();
+    egal(e.seances.length + '/' + e.pesees.length, '30/2', 'le carnet, le double et la saisie du jour, réunis sans doublon'); A.app.aller('suivi'); await pause(40); egal(JSON.parse(localStorage.getItem('carnet-aw-bac')).seances.length, 30, '[temoin] c’est sur le disque'); vrai(!w.document.querySelector('.bandeau-panne'), 'l’alerte s’en va partout'); A.app.aller('reglages'); await pause(60);
+    vrai(bt(w, 'Enregistrer le fichier abîmé') && localStorage.getItem('carnet-aw-bac-abime'), 'le fichier abîmé reste disponible'); await tap(w, 'Effacer le fichier'); await tap(w, 'Appuyer encore'); egal(localStorage.getItem('carnet-aw-bac-abime'), null, 'jusqu’à ce que tu l’effaces');
+  }, function () { localStorage.setItem('carnet-aw-bac', plein.slice(0, Math.round(plein.length * .6))); localStorage.setItem('carnet-aw-bac-filet', JSON.stringify({ le: '2026-10-30', etat: JSON.parse(plein) })); });
+  await cas('7. Rien ne se relit : il le dit', async function (w, A) {
+    A.app.aller('reglages'); await pause(80); vrai(/Il ne se relit pas/.test(w.document.body.textContent) && !bt(w, 'Récupérer mon carnet'), 'pas de bouton qui ne ferait rien'); await tap(w, 'Exporter une sauvegarde'); vrai(/rien à exporter/.test(w.document.querySelector('.toast').textContent), 'et pas d’export vide');
+  }, function () { localStorage.setItem('carnet-aw-bac', '%%% abîmé %%%'); });
+
+  await cas('7 bis. Coupé au milieu d’un exercice, sans double', async function (w, A, m) {
+    var e = A.store.vide(), p = m.programme('P'); p.exercices = [m.exerciceProgramme({ nom: 'Curl', series: [{}, {}] }), m.exerciceProgramme({ nom: 'Rowing', series: [{}] })]; e.programmes = [p]; var s = m.seanceMuscu(p); e.seances = [s]; e.seanceEnCoursId = s.id; var txt = JSON.stringify(e), casse = [], n;
+    for (n = 300; n < txt.length; n += 41) { vider(); localStorage.setItem('carnet-aw-bac', txt.slice(0, n)); A.store.charger(); var q = A.store.carnetAbime(); if (!q || !q.repare) continue; A.store.recupererCarnet(); try { ['programmes', 'seance', 'journal', 'suivi'].forEach(function (v) { A.app.aller(v); }); A.store.etat().seances.forEach(function (x) { A.vues.seance.monter && A.vues.seance.monter(w.document.querySelector('#vue'), x.id); }); } catch (x) { casse.push(n + ' ' + x.message); } }
+    egal(casse.slice(0, 3).join(' ; '), '', 'où que tombe la coupure, chaque écran s’ouvre ensuite');
+  });
+  await cas('7 ter. Pas de place pour une copie', async function (w, A, m) {
+    var ls = w.Storage.prototype.setItem; w.Storage.prototype.setItem = function (k, v) { if (/illisible|abime/.test(k)) throw new Error('plein'); return ls.call(this, k, v); }; localStorage.removeItem('carnet-aw-bac-illisible'); localStorage.setItem('carnet-aw-bac', plein.slice(0, 5000)); A.store.charger();
+    m.poserPesee(A.store.etat(), '2026-12-20', 78); A.store.sauver(true); egal(localStorage.getItem('carnet-aw-bac').length, 5000, 'une saisie n’écrase pas le carnet abîmé'); A.app.aller('reglages'); await pause(60); vrai(bt(w, 'Récupérer mon carnet'), 'et Réglages propose quand même de le récupérer'); await tap(w, 'Récupérer mon carnet'); vrai(A.store.etat().seances.length > 5 && A.store.etat().pesees.length >= 1, 'ce qui marche'); w.Storage.prototype.setItem = ls;
+  });
+  await cas('7 quater. Une sauvegarde importée règle tout', async function (w, A, m) {
+    A.store.remplacer(JSON.parse(plein)); A.app.aller('suivi'); await pause(40); vrai(!w.document.querySelector('.bandeau-panne') && localStorage.getItem('carnet-aw-bac-abime'), 'l’alerte s’éteint, le fichier abîmé reste à part'); A.store.vider(); egal(localStorage.getItem('carnet-aw-bac-abime'), null, '« Tout effacer » l’efface aussi');
+  }, function () { localStorage.setItem('carnet-aw-bac', plein.slice(0, 4000)); });
+
+  await cas('8. Le temps de lire', async function (w, A) {
+    var dit = []; var vrai0 = w.setTimeout; w.setTimeout = function (f, d) { if (/visible/.test(String(f))) dit.push(d); return vrai0(f, d); };
+    A.ui.toast('Séance enregistrée.'); A.ui.toast(new Array(121).join('x')); A.ui.toast(new Array(900).join('x')); w.setTimeout = vrai0; egal(dit.join(), '2600,8200,12000', 'un mot court passe vite, un long reste, et aucun ne s’éternise');
+  });
+
+  vider();
+  document.getElementById('score').textContent = bons + ' / ' + total + '  (' + R + ')';
+  document.title = bons + '/' + total + ' — derniers défauts';
+})();
+</script></body></html>

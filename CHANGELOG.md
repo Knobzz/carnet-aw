@@ -15,6 +15,17 @@ qui disparaît, pas la donnée.
 
 ---
 
+## 1.99.0
+
+- **L'application s'ouvre tout de suite**, même avec un mauvais réseau. Les mises à
+  jour se téléchargent derrière et se posent toutes seules, jamais pendant une séance.
+- **Renommer un exercice garde son historique.** Le carnet demande si c'est le même.
+- **Un carnet abîmé se récupère**, depuis Réglages.
+- **Les messages restent le temps de les lire.**
+- Les planches de muscles restent disponibles hors ligne après une mise à jour.
+
+---
+
 ## 1.98.0
 
 **Ton corps et ta force.** Dernière étape de la refonte.

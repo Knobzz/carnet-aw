@@ -56,6 +56,12 @@
   /* LA MISE DE COTE D'UN CARNET ILLISIBLE. Elle se deduit comme le filet :
      un carnet, sa quarantaine, jamais de melange entre le reel et un banc. */
   var CLE_QUARANTAINE = CLE + '-illisible';
+  /* Le meme brut, UNE FOIS RECUPERE : garde au cas ou, sans plus alerter. */
+  var CLE_ABIME = CLE + '-abime';
+  var brutEnVol = null;      // illisible, et pas de place pour le mettre de cote
+  var MOT_ANCIEN = 'Un ancien carnet abîmé attend : ouvre Réglages, « Récupérer mon carnet ».';
+  var MOT_ILLISIBLE = 'Ton carnet est abîmé et ne s’ouvre pas. Rien n’est effacé : '
+                    + 'ouvre Réglages, « Récupérer mon carnet ».';
   var VERSION_DONNEES = 1;
 
   function vide() {
@@ -295,12 +301,115 @@
         if (!window.localStorage.getItem(CLE_QUARANTAINE)) {
           window.localStorage.setItem(CLE_QUARANTAINE, brut);
         }
-      } catch (e2) { /* plus de place : on ne fait pas echouer la lecture */ }
-      signaler("Les données enregistrées sont illisibles. Rien n'a été effacé : "
-             + "exporte une sauvegarde depuis Réglages avant toute nouvelle saisie.");
+      } catch (e2) {
+        /* PLUS DE PLACE pour une copie : le brut n'existe que sous sa cle, et la
+           premiere saisie l'aurait ecrase. `ecrire` le protege. */
+        brutEnVol = brut;
+      }
+      /* ON N'ENVOIE PLUS EXPORTER : l'export aurait ete vide, et l'utilisateur
+         l'aurait garde comme sa sauvegarde. */
+      signaler(MOT_ILLISIBLE);
       etat = vide();
     }
     return etat;
+  }
+
+  /* ---------- REPARER UN CARNET TRONQUE (1.99.0) ----------
+
+     La panne vecue est une ecriture INTERROMPUE : tout est juste jusqu'a la
+     coupure. On revient a la derniere valeur complete, et on ferme ce qui etait
+     ouvert. Rien n'est invente : ce qui suit la coupure n'existe plus. */
+  function reparerJson(brut) {
+    var points = [], pile = '', texte = false, i, c;
+    for (i = 0; i < brut.length; i++) {
+      c = brut.charAt(i);
+      if (texte) {
+        if (c === '\\') i += 1; else if (c === '"') texte = false;
+      } else if (c === '"') texte = true;
+      else if (c === '{') pile += '}';
+      else if (c === '[') pile += ']';
+      else if (c === '}' || c === ']') { pile = pile.slice(0, -1); points.push([i + 1, pile]); }
+      else if (c === ',') points.push([i, pile]);
+    }
+    /* Une abimure AU MILIEU : le navigateur dit souvent ou, et tout ce qui est
+       apres est a ecarter d'emblee. */
+    var borne = Infinity;
+    try { JSON.parse(brut); } catch (e) {
+      var m = /position (\d+)/.exec(String(e && e.message));
+      if (m && +m[1] < brut.length - 1) borne = +m[1];
+    }
+    points = points.filter(function (p) { return p[0] <= borne; });
+    for (var k = points.length - 1, essais = 0; k >= 0 && essais < 300; k--, essais++) {
+      try {
+        var o = JSON.parse(brut.slice(0, points[k][0]) + points[k][1].split('').reverse().join(''));
+        if (o && typeof o === 'object' && !Array.isArray(o)) return o;
+      } catch (e) { /* on recule encore */ }
+    }
+    return null;
+  }
+
+  function lireCle(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
+  /* Une simple question, posee a chaque changement d'onglet : elle ne repare rien. */
+  function abimeAttend() { return !!brutEnVol || lireCle(CLE_QUARANTAINE) !== null; }
+  /* LE BRUT CHANGE DE PLACE : il n'alerte plus, il reste telechargeable. */
+  function rangerAbime(brut) {
+    var b = brut || lireCle(CLE_QUARANTAINE);
+    brutEnVol = null;
+    if (!b) return;
+    try { window.localStorage.removeItem(CLE_QUARANTAINE); window.localStorage.setItem(CLE_ABIME, b); }
+    catch (e) { /* plus de place : le carnet, lui, est ecrit */ }
+  }
+  /* UNE COUPURE AU MILIEU D'UN EXERCICE le laisse sans ses series, et les ecrans
+     les parcourent sans demander. On complete la FORME, jamais une valeur. */
+  function completerFormes(e) {
+    function exos(x, serie) {
+      if (!Array.isArray(x.exercices)) x.exercices = [];
+      x.exercices = x.exercices.filter(function (y) { return y && y.nom; });
+      x.exercices.forEach(function (y) {
+        if (!y.id) y.id = A.m.uid('ex');
+        if (!y.slug) y.slug = A.m.slug(y.nom);
+        if (!Array.isArray(y.series) || !y.series.length) y.series = [serie({})];
+      });
+    }
+    e.seances = e.seances.filter(function (s) { return s && s.id && s.type && s.date; });
+    e.seances.forEach(function (s) {
+      if (s.type !== 'sparring') exos(s, A.m.serieSeanceVierge);
+      if (!Array.isArray(s.douleurs)) s.douleurs = [];
+    });
+    e.programmes = e.programmes.filter(function (p) { return p && p.id; });
+    e.programmes.concat(e.routinesRecup || []).forEach(function (p) { if (typeof p.nom !== 'string') p.nom = ''; exos(p, A.m.serieProgramme); });
+    return e;
+  }
+
+  /* Ce qu'on peut faire du carnet abime, ou null s'il n'y en a pas. */
+  function carnetAbime() {
+    var brut = lireCle(CLE_QUARANTAINE) || brutEnVol, attend = !!brut;
+    if (!brut) brut = lireCle(CLE_ABIME);
+    if (!brut) return null;
+    var o = attend ? reparerJson(brut) : null, r = o ? completerFormes(normaliser(o)) : null, f = attend ? filet() : null;
+    if (r && !substance(r)) r = null;
+    return { brut: brut, attend: attend, repare: r, seancesReparees: r ? r.seances.length : 0,
+             filet: f, seancesFilet: f ? f.seances : 0 };
+  }
+  /* TOUT CE QUI SE LIT, REUNI : le carnet repare, le double de secours, et ce
+     qu'on a saisi depuis. La fusion ne perd rien et ne double rien. */
+  function recupererCarnet() {
+    var q = carnetAbime();
+    if (!q || !q.attend || (!q.repare && !q.filet)) return null;
+    var avant = etat, sources = [q.repare, q.filet && normaliser(q.filet.etat)].filter(Boolean)
+      .sort(function (a, b) { return grains(b) - grains(a); });
+    /* Rien de saisi depuis : on repart du plus fourni, reglages compris. */
+    if (!substance(etat)) etat = sources.shift(); else etat = JSON.parse(JSON.stringify(etat));
+    sources.forEach(fusionnerDans);
+    var vol = brutEnVol;
+    brutEnVol = null;
+    if (!ecrire(true)) { etat = avant; brutEnVol = vol; return null; }
+    rangerAbime(q.brut);
+    return { seances: etat.seances.length };
+  }
+  function effacerAbime() {
+    brutEnVol = null;
+    try { window.localStorage.removeItem(CLE_QUARANTAINE); window.localStorage.removeItem(CLE_ABIME); } catch (e) {}
   }
 
   /* CE QUE L'ETAT PORTE DE PERDABLE, compte sur ses VRAIS champs.
@@ -729,6 +838,14 @@
        instance peut revenir si une autre, perimee, la porte encore. Mieux
        vaut une seance qui revient — on peut la resupprimer — qu'une qui
        disparait sans trace. */
+    if (brutEnVol) {
+      try { window.localStorage.setItem(CLE_QUARANTAINE, brutEnVol); brutEnVol = null; }
+      catch (e) {
+        signaler('Pas enregistré : ton carnet abîmé prend toute la place. ' + MOT_ILLISIBLE);
+        return false;
+      }
+    }
+
     var surDisque = revDuDisque();
     /* `null` COMPTE COMME UNE VALEUR, et c'est tout le correctif du 04/11.
 
@@ -839,6 +956,7 @@
 
   function vider() {
     etat = vide();
+    effacerAbime();          // « tout » veut dire tout
     try { window.localStorage.removeItem(CLE); } catch (e) {}
     /* `voulu` : c'est le seul endroit ou ecrire un carnet vide est le geste
        demande. La garde de `ecrire` ne doit pas bloquer un effacement que
@@ -860,7 +978,11 @@
   function remplacer(nouvelEtat) {
     var avant = etat, avantRev = revConnue;
     etat = normaliser(nouvelEtat);
-    if (ecrire(true)) return true;
+    var vol = brutEnVol;
+    brutEnVol = null;
+    /* Un carnet sain a pris la place : l'abime ne doit plus dire « ne s'ouvre pas ». */
+    if (ecrire(true)) { rangerAbime(vol); return true; }
+    brutEnVol = vol;
     etat = avant;
     revConnue = avantRev;
     return false;
@@ -1210,7 +1332,8 @@
     fusionner: fusionner,
     compareFraicheur: compareFraicheur,
     pertesDuRemplacement: pertesDuRemplacement,
-    CLE_QUARANTAINE: CLE_QUARANTAINE,
+    CLE_QUARANTAINE: CLE_QUARANTAINE, CLE_ABIME: CLE_ABIME, MOT_ILLISIBLE: MOT_ILLISIBLE, reparerJson: reparerJson,
+    MOT_ANCIEN: MOT_ANCIEN, abimeAttend: abimeAttend, carnetAbime: carnetAbime, recupererCarnet: recupererCarnet, effacerAbime: effacerAbime, substance: substance,
     vide: vide,
     etat: function () { return etat; },
     panne: function () { return panne; },

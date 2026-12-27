@@ -3861,6 +3861,46 @@
     return null;
   }
 
+  /* ---------- RENOMMER UN EXERCICE (1.99.0) ----------
+
+     LE NOM EST L'IDENTITE : PRECEDENT, records et historique se cherchent par lui.
+     Corriger une faute dans la fiche repartait donc de zero, sans un mot, et le
+     programme ne se retrouvait plus. On demande maintenant si c'est le MEME
+     exercice, et on le renomme partout. */
+  function partoutOuVitUnExercice(etat, f) {
+    (etat.seances || []).forEach(function (s) { (s && s.exercices || []).forEach(function (x) { f(x, 'seance', s); }); });
+    (etat.programmes || []).forEach(function (p) { (p && p.exercices || []).forEach(function (x) { f(x, 'programme', p); }); });
+    (etat.routinesRecup || []).concat(etat.routineRecup || []).forEach(function (r) {
+      (r && r.exercices || []).forEach(function (x) { f(x, 'recup', r); });
+    });
+  }
+  function usagesExercice(etat, nom, sauf) {
+    var s = slug(nom), vus = { seance: [], programme: [], recup: [] };
+    if (s) partoutOuVitUnExercice(etat, function (x, quoi, ou) {
+      if (x === sauf || slug(x.nom) !== s || vus[quoi].indexOf(ou.id) >= 0) return;
+      if (quoi === 'seance' && !exerciceRempli(x) && !(x.series || []).some(function (y) { return y.faite; })) return;
+      vus[quoi].push(ou.id);
+    });
+    return { seances: vus.seance.length, programmes: vus.programme.length + vus.recup.length };
+  }
+  function renommerExercice(etat, ancien, neuf) {
+    var a = slug(ancien), n = slug(neuf), nb = 0;
+    if (!a || !n) return 0;
+    partoutOuVitUnExercice(etat, function (x) {
+      if (slug(x.nom) !== a) return;
+      x.nom = neuf; x.slug = n; nb += 1;
+    });
+    /* Son entree au catalogue le suit, avec le poids de sa barre. */
+    var vieux = trouverCatalogue(etat, a), la = trouverCatalogue(etat, n);
+    if (vieux && a !== n) {
+      if (la) {
+        if (!la.montage && vieux.montage) la.montage = vieux.montage;
+        etat.exercices.splice(etat.exercices.indexOf(vieux), 1);
+      } else { vieux.nom = neuf; vieux.slug = n; }
+    }
+    return nb;
+  }
+
   /* Un nom employé entre au catalogue, ou s'y met à jour. Rien n'est pré-rempli. */
   function majCatalogue(etat, exo) {
     var s = slug(exo.nom);
@@ -8431,6 +8471,7 @@
     musclesParMouvement: musclesParMouvement, chargeEpicondyle: chargeEpicondyle,
     chargeParArticulation: chargeParArticulation,
     coteValide: coteValide, nomCote: nomCote, courtCote: courtCote,
+    usagesExercice: usagesExercice, renommerExercice: renommerExercice,
     autreBras: autreBras, jumeauDe: jumeauDe, groupesBras: groupesBras, gaucheDAbord: gaucheDAbord,
     dedoublerBras: dedoublerBras, separerBras: separerBras, reunirBras: reunirBras,
     meilleursParCharge: meilleursParCharge, recordDeLaSerie: recordDeLaSerie,

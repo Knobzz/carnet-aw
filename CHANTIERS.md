@@ -977,18 +977,18 @@ travaillée est la plus vive, le rouge foncé actuel se perd sur le noir.
 stockage, mêmes champs ; et les 88 actions relevées dans l'app se retrouvent
 toutes — la page de simulation les compte.
 
-**À régler avant ou avec elle**, trouvé par l'audit du 27/12 et pas encore fait :
+**Les défauts de l'audit du 27/12 sont tous fermés** — le dernier lot en 1.99.0 :
+l'app s'ouvre depuis le téléphone sans attendre le réseau (`sw.js`, une version
+s'installe entière puis attend), renommer un exercice garde son historique, un
+carnet abîmé se récupère, et un message reste le temps de le lire. Épreuve :
+`revue/epreuve-derniers-defauts.html`.
 
-- la charge tapée à la première série se propose sur les suivantes ;
-- la fin du repos reste affichée, avec le temps dépassé et un son ; le bouton ▶
-  d'une tenue coupe le repos au lieu de partir ;
-- noter une douleur un jour sans séance ;
-- l'app attend le réseau avant de s'ouvrir quand il est mauvais (`sw.js`) ;
-- renommer un exercice coupe son historique sans le dire ;
-- un carnet illisible conseille un export qui serait vide ;
-- le message de fin de séance disparaît en 2,6 s, quelle que soit sa longueur ;
-- cinq traits ne s'affichent pas (`--bord` n'existe pas) et le petit texte gris
-  (`--texte-3`) a un contraste de 2,5 à 3,1 au lieu de 4,5.
+**⚠ Ce que le cache d'abord change pour nous** : un fichier livré SANS changer le
+numéro de version n'atteint plus jamais les téléphones. Et `sw.js` porte l'empreinte
+de chaque fichier : **un fichier modifié après la pose fait échouer la mise à jour
+sur tous les téléphones**, en silence. Donc `python outils/version.py X.Y.Z` en
+DERNIER, puis `python outils/version.py` seul, qui doit dire « Coherent », avant
+chaque commit de livraison.
 
 ---
 

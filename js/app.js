@@ -3,7 +3,7 @@
   'use strict';
   var h = A.ui.h;
 
-  window.APP_VERSION = '1.98.0';
+  window.APP_VERSION = '1.99.0';
 
   var ONGLETS = [
     { id: 'seance',     nom: 'Séance',    icone: 'M7 7v10M17 7v10M7 12h10M3 9.5v5M21 9.5v5' },
@@ -40,14 +40,19 @@
   var jourRendu = null;
 
   function majAlerte() {
-    var msg = A.store.panne();
+    /* TANT QU'IL N'EST PAS RECUPERE : la premiere saisie effacait l'alerte, et le
+       carnet abime restait oublie dans un coin du telephone. */
+    var msg = A.store.panne() || (A.store.abimeAttend()
+      ? (A.store.substance(A.store.etat()) ? A.store.MOT_ANCIEN : A.store.MOT_ILLISIBLE) : null);
+    /* DANS REGLAGES, on y est : le bandeau recouvrait le bloc qu'il designe. */
+    if (courant === 'reglages' && (msg === A.store.MOT_ANCIEN || msg === A.store.MOT_ILLISIBLE)) msg = null;
     if (!msg) { if (alerteN) { alerteN.remove(); alerteN = null; } return; }
     if (!alerteN) {
       /* LES DEUX CLASSES : `alerte` pour l'apparence, `bandeau-panne`
          pour le role — celui qui doit rester visible quoi qu'il arrive.
          L'avertissement de la feuille d'import, lui, ne prend que la
          premiere et reste dans son flux. */
-      alerteN = h('div', { class: 'alerte bandeau-panne', role: 'alert' }, h('strong', { text: 'Enregistrement' }), h('span'));
+      alerteN = h('div', { class: 'alerte bandeau-panne', role: 'alert' }, h('strong', { text: 'Ton carnet' }), h('span'));
       hote.parentNode.insertBefore(alerteN, hote);
     }
     alerteN.lastChild.textContent = msg;
@@ -145,13 +150,80 @@
     window.addEventListener('focus', suivreLeJour);
 
     if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-      window.addEventListener('load', function () {
-        navigator.serviceWorker.register('sw.js').catch(function () { /* hors ligne non disponible, l'app marche quand même */ });
-      });
+      window.addEventListener('load', suivreLesVersions);
     }
   }
 
-  A.app = { aller: aller, rafraichir: rafraichir, demarrer: demarrer };
+  /* ---------- LES MISES A JOUR (1.99.0) ----------
+
+     L'app s'ouvre depuis le telephone. Une version neuve se telecharge DERRIERE,
+     entiere, puis attend. On y passe tout seul quand personne ne regarde : au
+     lancement, ou quand l'app part en arriere-plan. JAMAIS pendant une seance ou
+     une fiche ouverte ; un bouton le propose alors. */
+  /* `occupe` : un selecteur de fichiers d'Android passe DEVANT l'app, qui se croit
+     en arriere-plan. Leve au retour, quoi qu'il rende. */
+  var occupe = 0;
+  function occuper(oui) { occupe = oui ? Date.now() : 0; }
+  function texteEnCours() {
+    var a = document.activeElement, r = document.querySelector('.champ-retour');
+    return !!(r && r.value.trim()) || !!(a && hote.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
+  }
+  function rienEnCours() {
+    return !(occupe && Date.now() - occupe < 600000) && !texteEnCours() && !A.store.panne()
+      && !A.store.etat().seanceEnCoursId && !document.querySelector('.panneau, .popo')
+      && !(A.ui.chrono.actif && A.ui.chrono.actif());
+  }
+  var majN = null;
+  function montrerMaj(prete, passer) {
+    if (!prete) { if (majN) { majN.remove(); majN = null; } return; }
+    if (majN) return;
+    majN = h('button', { type: 'button', class: 'bt bt-large maj-prete', text: 'Nouvelle version prête : mettre à jour' });
+    majN.addEventListener('click', passer);
+    hote.parentNode.insertBefore(majN, hote);
+  }
+  function suivreLesVersions() {
+    var sw = navigator.serviceWorker;
+    sw.register('sw.js').then(function (reg) {
+      var demande = false, vuA = Date.now();
+      function prete() { return !!(reg.waiting && sw.controller); }
+      function passer() {
+        if (!reg.waiting || demande) return;
+        /* CE QUI N'A PAS PU S'ECRIRE ne vit que dans cette page : la recharger le
+           perdrait. (Un carnet vide rend aussi `false`, et n'a rien a perdre.) */
+        if (!A.store.sauver(true) && A.store.substance(A.store.etat())) {
+          if (document.visibilityState !== 'hidden') A.ui.toast('Exporte d’abord une sauvegarde : le téléphone refuse d’enregistrer.');
+          return;
+        }
+        demande = true;
+        reg.waiting.postMessage('passer');
+      }
+      function voir() {
+        if (prete() && document.visibilityState === 'hidden' && rienEnCours()) { passer(); return; }
+        montrerMaj(prete(), passer);
+      }
+      sw.addEventListener('controllerchange', function () {
+        /* Seulement si c'est nous qui l'avons demande : la toute premiere
+           installation prend aussi la main, et n'a rien a recharger. */
+        if (demande) { demande = false; location.reload(); }
+      });
+      reg.addEventListener('updatefound', function () {
+        var n = reg.installing;
+        if (n) n.addEventListener('statechange', function () { if (n.state === 'installed') voir(); });
+      });
+      document.addEventListener('visibilitychange', function () {
+        voir();
+        /* Une app REPRISE ne recharge rien : on redemande, une fois par heure. */
+        if (document.visibilityState === 'visible' && Date.now() - vuA > 3600000) {
+          vuA = Date.now();
+          reg.update().catch(function () { /* hors ligne */ });
+        }
+      });
+      /* AU LANCEMENT : rien n'est encore saisi, c'est le meilleur moment. */
+      if (prete() && rienEnCours()) passer(); else voir();
+    }).catch(function () { /* hors ligne non disponible, l'app marche quand même */ });
+  }
+
+  A.app = { aller: aller, rafraichir: rafraichir, demarrer: demarrer, suivreLesVersions: suivreLesVersions, occuper: occuper };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarrer);
   else demarrer();

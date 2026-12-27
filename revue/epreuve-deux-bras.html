@@ -123,7 +123,7 @@
     await menu(w, 2, 'Retirer'); bt(w, 'Retirer les deux').click(); await pause(80); egal(noms(se.exercices), 'R P Cg', 'ou les deux');
     await menu(w, 2, 'Ne plus préciser'); egal(se.exercices[2].cote, null, 'et revenir à un exercice sans bras');
     await menu(w, 2, 'Faire les deux bras'); [].filter.call(d.querySelectorAll('.popo button'), function (b) { return /Non/.test(b.textContent); }).forEach(function (b) { b.click(); });
-    await menu(w, 2, 'Modifier'); var n = d.querySelector('.panneau .champ'); n.value = 'Curl marteau'; n.dispatchEvent(new w.Event('input')); bt(w, 'Enregistrer').click(); await pause(350);
+    await menu(w, 2, 'Modifier'); var n = d.querySelector('.panneau .champ'); n.value = 'Curl marteau'; n.dispatchEvent(new w.Event('input')); bt(w, 'Enregistrer').click(); await pause(350); if (bt(w, 'Non, c’en est un autre')) { bt(w, 'Non, c’en est un autre').click(); await pause(60); } /* la question de la 1.99.0 */
     egal(se.exercices.slice(2).map(function (x) { return x.nom + x.slug + x.cote; }).join(), 'Curl marteaucurl marteaugauche,Curl marteaucurl marteaudroit', 'Modifier change les deux, chacun garde son bras');
     egal((m.trouverCatalogue(A.store.etat(), 'curl marteau') || {}).cote, null, 'le nom ne retient pas un seul bras');
   });
@@ -198,7 +198,7 @@
     var P = function (x) { return [ex(m, 'Curl', s3('20', '10'), { cote: 'gauche' }), ex(m, 'Curl', s3('24', '10'), Object.assign({ cote: 'droit' }, x || {}))]; };
     var p = carnet(A, P({ consigne: 'Coude fragile', reposSecondes: 180 }), [['2026-12-01', [['gauche', [[30, 6]]]]]], 'Curl'), se = lancer(A, p), d = w.document, N = function () { return se.exercices.map(function (x) { return x.series.length; }).join('/'); }; await pause(100);
     vrai(/Droit : Coude fragile/.test(d.querySelector('.consigne').textContent) && /Repos 180 s/.test(d.querySelector('.exo-seance').textContent), 'deux bras réglés différemment : on lit les deux');
-    await menu(w, 0, 'Modifier'); var n = d.querySelector('.panneau .champ'); n.value = 'Curl lourd'; n.dispatchEvent(new w.Event('input')); bt(w, 'Enregistrer').click(); await pause(350);
+    await menu(w, 0, 'Modifier'); var n = d.querySelector('.panneau .champ'); n.value = 'Curl lourd'; n.dispatchEvent(new w.Event('input')); bt(w, 'Enregistrer').click(); await pause(350); if (bt(w, 'Non, c’en est un autre')) { bt(w, 'Non, c’en est un autre').click(); await pause(60); } /* la question de la 1.99.0 */
     egal(se.exercices[1].nom + ', ' + se.exercices[1].consigne + ', ' + se.exercices[1].reposSecondes, 'Curl lourd, Coude fragile, 180', 'renommer garde la consigne et le repos propres au droit');
     for (var i = 0; i < 5; i++) { pave(w)._valider(); await pause(15); }
     bt(w, '− Série').click(); await pause(40); egal(N(), '3/2', '− Série retire celle qui reste à faire, pas la série faite de l’autre bras');
