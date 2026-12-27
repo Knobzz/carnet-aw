@@ -222,6 +222,39 @@
     renumeroter(exos);
     return c;
   }
+  /* L'INVERSE : les deux n'en font plus qu'un, a deux mains. `garde` donne ses
+     series ; l'appelant a verifie que l'autre n'a rien de note. */
+  function fusionnerBras(exos, garde, autre) {
+    exos.splice(exos.indexOf(autre), 1);
+    garde.cote = null;
+    delete garde.separe;
+    renumeroter(exos);
+    return garde;
+  }
+  /* Ce qu'une fiche vient de changer sur un bras, reporte sur l'autre — et SEULEMENT
+     ca : la consigne propre a chacun reste. `avant` : chaque cle, en JSON. */
+  function copierChangements(avant, de, vers, fabrique) {
+    var neuf = fabrique(de);
+    Object.keys(neuf).forEach(function (k) {
+      if (['id', 'ordre', 'cote', 'series'].indexOf(k) < 0 && JSON.stringify(de[k]) !== avant[k]) vers[k] = neuf[k];
+    });
+  }
+  function photoExercice(exo) {
+    var p = {};
+    Object.keys(exo).forEach(function (k) { p[k] = JSON.stringify(exo[k]); });
+    return p;
+  }
+  function serieNotee(s) { return !!(s.faite || s.chargeReel || s.repsReel || s.dureeReel); }
+  /* La derniere fois, etait-ce un bras puis l'autre ? Pour le PROPOSER au
+     prochain ajout du meme exercice, jamais pour le decider. */
+  function faitParBras(etat, s) {
+    var l = s ? toutesSeancesTriees(etat) : [];
+    for (var i = 0; i < l.length; i++) {
+      var x = (l[i].exercices || []).filter(function (e) { return e.slug === s; });
+      if (x.length) return x.some(function (e) { return e.cote === 'gauche'; }) && x.some(function (e) { return e.cote === 'droit'; });
+    }
+    return false;
+  }
   function separerBras(groupe) { groupe.forEach(function (x) { x.separe = true; }); }
   function reunirBras(exos, exo) {
     var j = jumeauDe(exos, exo);
@@ -8486,7 +8519,9 @@
     coteValide: coteValide, nomCote: nomCote, courtCote: courtCote,
     usagesExercice: usagesExercice, renommerExercice: renommerExercice,
     autreBras: autreBras, jumeauDe: jumeauDe, groupesBras: groupesBras, gaucheDAbord: gaucheDAbord,
-    dedoublerBras: dedoublerBras, separerBras: separerBras, reunirBras: reunirBras,
+    dedoublerBras: dedoublerBras, fusionnerBras: fusionnerBras, faitParBras: faitParBras, serieNotee: serieNotee,
+    copierChangements: copierChangements, photoExercice: photoExercice,
+    separerBras: separerBras, reunirBras: reunirBras,
     meilleursParCharge: meilleursParCharge, recordDeLaSerie: recordDeLaSerie,
     serieRemplie: serieRemplie, lireRecord: lireRecord, texteRecord: texteRecord, tableauxRecords: tableauxRecords,
     courbeRecord: courbeRecord, fmt2: fmt2,

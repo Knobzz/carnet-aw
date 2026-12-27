@@ -848,25 +848,62 @@
 
     /* UNE FICHE POUR LES DEUX BRAS : ce qu'on y change vaut pour les deux, sauf
        le bras et les series, qui sont a chacun. */
+    /* La question au programme part AVANT celle du renommage : il porte encore
+       l'ancien nom. */
+    var ancienSlug = null;
+    function memeNom(x) { var s = A.m.slug(x.nom); return s === exo.slug || s === ancienSlug; }
     function modifier() {
-      var cote = exo.cote, avant = {};
-      Object.keys(exo).forEach(function (k) { avant[k] = JSON.stringify(exo[k]); });
-      A.panneau.editerExercice(exo, {}, function () {
+      var cote = exo.cote, avant = A.m.photoExercice(exo), autreSepare = !paire && A.m.jumeauDe(seance.exercices, exo);
+      ancienSlug = exo.slug;
+      var fait = paire ? 'bras' : A.m.autreBras(exo.cote) ? 'seul' : 'mains';
+      A.panneau.editerExercice(exo, { bras: fait }, function (x, voulu) {
+        /* RAPPELE APRES UN RENOMMAGE, sans reponse : tout est deja fait. Refaire
+           la suite rendait « gauche » un exercice qu'on venait de reunir. */
+        if (!voulu) { sauver(); refaire(); return; }
         if (paire) {
           exo.cote = cote;
-          var autre = exos[1], neuf = A.m.exerciceSeanceVierge(exo);
-          Object.keys(neuf).forEach(function (k) {
-            /* SEULEMENT CE QUI A CHANGE : la consigne propre au droit reste. */
-            if (['id', 'ordre', 'cote', 'series'].indexOf(k) < 0 && JSON.stringify(exo[k]) !== avant[k]) autre[k] = neuf[k];
-          });
-          /* Le nom ne retient pas UN bras : le prochain ajout les vaut tous. */
-          var cat = A.m.trouverCatalogue(etat(), exo.slug);
-          if (cat) cat.cote = null;
+          A.m.copierChangements(avant, exo, exos[1], A.m.exerciceSeanceVierge);
         }
+        /* Le nom ne retient pas UN bras : le prochain ajout les vaut tous. */
+        var cat = paire || voulu === 'bras' ? A.m.trouverCatalogue(etat(), exo.slug) : null;
+        if (cat) cat.cote = null;
         /* Changer les colonnes change les champs de chaque ligne : on refait
            l'ecran. Le panneau vient de se fermer, personne ne tape. */
         sauver(); refaire();
+        if (voulu === fait) return;
+        if (voulu !== 'bras') { aDeuxMains(); return; }
+        if (autreSepare && seance.exercices.indexOf(autreSepare) >= 0) A.m.copierChangements(avant, exo, autreSepare, A.m.exerciceSeanceVierge);
+        if (A.m.reunirBras(seance.exercices, exo)) { sauver(); refaire(); } else dedoubler();
       });
+    }
+
+    /* LES DEUX BRAS N'EN FONT PLUS QU'UN. Ce qui est deja note l'a ete bras par
+       bras : on n'efface pas l'un pour garder l'autre. */
+    function aDeuxMains() {
+      if (exos.some(function (x) { return x.series.some(A.m.serieNotee); })) {
+        A.ui.toast('Des séries sont déjà notées ' + (paire ? 'bras par bras' : 'pour un seul bras') + ' : aujourd’hui, l’exercice reste comme ça.');
+        mainsAuProgramme(); return;
+      }
+      if (!paire) {
+        exo.cote = null; A.m.majCatalogue(etat(), exo);
+        sauver(true); refaire(); mainsAuProgramme(); return;
+      }
+      A.panneau.garderQuelBras(exos, function (garde, autre) {
+        A.m.fusionnerBras(seance.exercices, garde, autre);
+        sauver(true); refaire(); mainsAuProgramme();
+      });
+    }
+    function mainsAuProgramme() {
+      var p = etat().programmes.filter(function (q) { return q.id === seance.programmeId; })[0];
+      var l = p ? A.m.groupesBras(p.exercices).filter(function (g) { return memeNom(g[0]); }) : [];
+      if (l.length !== 1 || !A.m.autreBras(l[0][0].cote)) return;
+      A.ui.feuille('À deux mains dans « ' + p.nom + ' » aussi ?', [
+        { nom: 'Oui, à chaque séance', classe: 'bt-primaire', action: function () {
+            if (l[0].length === 1) { l[0][0].cote = null; sauver(true); return; }
+            A.panneau.garderQuelBras(l[0], function (garde, autre) { A.m.fusionnerBras(p.exercices, garde, autre); sauver(true); });
+          } },
+        { nom: 'Non, seulement aujourd’hui', action: function () {} }
+      ]);
     }
 
     /* UN EXERCICE EN DEVIENT DEUX. Ce qui est deja fait l'a ete avec UN bras :
@@ -878,7 +915,7 @@
         sauver(true); refaire();
         auProgramme(avant, cote);
       }
-      if (A.m.autreBras(exo.cote) || !exo.series.some(function (s) { return s.faite || s.chargeReel || s.repsReel || s.dureeReel; })) {
+      if (A.m.autreBras(exo.cote) || !exo.series.some(A.m.serieNotee)) {
         faire('gauche'); return;
       }
       A.ui.feuille('Les séries déjà notées, c’était quel bras ?', [
@@ -891,7 +928,7 @@
        ne sauraient pas de quel bras il s'agit. On demande, une fois. */
     function auProgramme(avant, cote) {
       var p = etat().programmes.filter(function (q) { return q.id === seance.programmeId; })[0];
-      var l = p ? p.exercices.filter(function (x) { return A.m.slug(x.nom) === exo.slug; }) : [];
+      var l = p ? p.exercices.filter(memeNom) : [];
       if (l.length !== 1 || (l[0].cote || null) !== (avant || null)) return;
       A.ui.feuille('Les deux bras dans « ' + p.nom + ' » aussi ?', [
         { nom: 'Oui, à chaque séance', classe: 'bt-primaire', action: function () {
@@ -976,10 +1013,11 @@
     var btAjout = h('button', { class: 'bt bt-large', text: '+ Ajouter un exercice' });
     btAjout.addEventListener('click', function () {
       var neuf = A.m.exerciceSeanceVierge({});
-      A.panneau.editerExercice(neuf, { titre: 'Ajouter un exercice' }, function () {
+      A.panneau.editerExercice(neuf, { titre: 'Ajouter un exercice', bras: 'mains', neuf: true }, function (x, voulu) {
         var vraiNeuf = A.m.exerciceSeanceVierge(neuf);
         seance.exercices.push(vraiNeuf);
         A.m.renumeroter(seance.exercices);
+        if (voulu === 'bras') A.m.dedoublerBras(seance.exercices, vraiNeuf, 'gauche', A.m.exerciceSeanceVierge);
         sauver(true); refaire();
       });
     });

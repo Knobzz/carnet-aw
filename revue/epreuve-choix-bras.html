@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Épreuve — à deux mains, ou bras par bras</title>
+<!-- 2.1.0, 2026-12-27. Bac à sable seulement (clé carnet-aw-bac).
+     Chute : ?racine=../_avant_210/ (la 2.0.0) : git archive 1e3099d | tar -x -C _avant_210 -->
+<style>
+ body{font:14px/1.5 system-ui,sans-serif;margin:0;padding:14px;background:#111;color:#eee}
+ h1{font-size:17px;margin:0} h2{font-size:14px;margin:14px 0 4px}
+ .l{font:12.5px ui-monospace,monospace;white-space:pre-wrap}.ok{color:#7ee08a}.ko{color:#ff8d8d}
+ iframe{position:fixed;left:0;top:0;width:390px;height:844px;border:0;opacity:0;pointer-events:none}
+</style></head><body>
+<h1>À deux mains, ou bras par bras</h1><p id="score">en cours…</p><div id="s"></div>
+<script>
+(async function () {
+  'use strict';
+  var S = document.getElementById('s'), bons = 0, total = 0;
+  var q = /[?&]racine=([^&]+)/.exec(location.search), R = '../';
+  if (q && /^\.\.\/[A-Za-z0-9_\-]+\/$/.test(decodeURIComponent(q[1]))) R = decodeURIComponent(q[1]);
+  function ligne(c, t) { var d = document.createElement('div'); d.className = 'l ' + c; d.textContent = t; S.appendChild(d); }
+  function egal(o, a, t) { total++; var ok = String(o) === String(a); if (ok) bons++;
+    ligne(ok ? 'ok' : 'ko', (ok ? '✓ ' : '✗ ') + t + (ok ? '' : '\n    attendu ' + a + ' · obtenu ' + o)); }
+  function vrai(o, t) { egal(!!o, true, t); }
+  function pause(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function vider() { ['', '-filet', '-illisible'].forEach(function (x) { localStorage.removeItem('carnet-aw-bac' + x); }); }
+  async function monter(racine, l, h2) {
+    var r = await fetch(racine + 'index.html?t=' + Date.now()); if (!r.ok) return null;
+    var h = (await r.text()).replace(/\?v=[^"'&]*/g, '?v=' + Date.now() + Math.random())
+      .replace(/<head([^>]*)>/i, '<head$1><style>html{scrollbar-width:none}</style><base href="' + racine + '"><scr' + 'ipt>window.__BAC_A_SABLE=1;</scr' + 'ipt>');
+    var f = document.createElement('iframe'); f.style.width = (l || 390) + 'px'; f.style.height = (h2 || 844) + 'px'; document.body.appendChild(f);
+    await new Promise(function (r) { f.onload = r; f.srcdoc = h; }); await pause(250); f.onload = null; return f;
+  }
+  async function cas(titre, corps, l, h2) {
+    var h = document.createElement('h2'); h.textContent = titre; S.appendChild(h); vider();
+    var f = await monter(R, l, h2);
+    try { await corps(f.contentWindow, f.contentWindow.App, f.contentWindow.App.m); }
+    catch (e) { total++; ligne('ko', '✗ CE CAS A PLANTÉ : ' + e.message); }
+    f.remove(); await pause(350);
+  }
+  function ex(m, nom, series, x) { return m.exerciceProgramme(Object.assign({ nom: nom, aw: true, reposSecondes: 90, series: series }, x || {})); }
+  function lancer(A, exos) { var m = A.m, e = A.store.vide(), p = m.programme('Essai'); p.exercices = m.renumeroter(exos); e.programmes = [p];
+    A.store.remplacer(e); A.vues.seance.lancer(A.store.etat().programmes[0]); return A.store.etat().seances[0]; }
+  function bt(w, t) { return [].filter.call(w.document.querySelectorAll('button'), function (b) { var x = b.textContent.trim(); return x.indexOf(t) === 0 || (b.closest('.popo') && x.indexOf(t) === 1); }).pop(); }
+  /* Depuis la 2.0.0 la série en cours s'ouvre DANS la liste, plus en bas : ce
+     qui se mesurait sur le pavé se mesure sur elle. */
+  function pave(w) { return w.document.querySelector('.serie.active'); }
+  function ouvert(w) { var o = w.document.querySelector('.exo.ouvert'); return o ? o.textContent : ''; }
+  /* `_valider` : le geste sans la garde du double appui, que le cas 10 mesure. */
+  function valider(w) { var p = pave(w); if (p._valider) p._valider(); else p.querySelector('.serie-ok').click(); }
+  function champs(w) { return [].map.call(pave(w).querySelectorAll('.serie-saisie'), function (c) { return c.value || c.placeholder; }).join(' × '); }
+  function s3(c, r) { return [{ chargeCible: c, repsCible: r }, { chargeCible: c, repsCible: r }, { chargeCible: c, repsCible: r }]; }
+
+  function puces(w) { return [].slice.call(w.document.querySelectorAll('.panneau [aria-label="Comment tu le fais"] button')); }
+  function dit(w) { return puces(w).map(function (b) { return b.textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : ''); }).join(' | '); }
+  function choisir(w, t) { puces(w).filter(function (b) { return b.textContent.indexOf(t) === 0; })[0].click(); }
+  function nommer(w, n) { var c = w.document.querySelector('.panneau .champ'); c.value = n; c.dispatchEvent(new w.Event('input', { bubbles: true })); }
+  async function menu(w, i, choix) { w.document.querySelectorAll('.exo .bt-icone[aria-label^="Options"]')[i].click(); await pause(60); bt(w, choix).click(); await pause(120); }
+  async function enregistrer(w) { bt(w, 'Enregistrer').click(); await pause(400); }
+  function noms(l) { return l.map(function (x) { return x.nom + (x.cote ? ' ' + x.cote[0] : ''); }).join(', '); }
+  function popo(w) { var p = w.document.querySelector('.popo'); return p ? p.textContent : ''; }
+  function annuler(w) { var b = bt(w, 'Annuler'); if (b) b.click(); }
+
+  await cas('1. Ajouter un exercice en séance', async function (w, A, m) {
+    var se = lancer(A, [ex(m, 'Rowing', s3('60', '8'))]); await pause(120);
+    bt(w, '+ Ajouter un exercice').click(); await pause(150); egal(dit(w), 'À deux mains* | Bras gauche + bras droit', 'la fiche demande comment, à deux mains par défaut');
+    nommer(w, 'Développé à la barre'); await enregistrer(w); egal(noms(se.exercices), 'Rowing, Développé à la barre', 'sans y toucher : un seul exercice, une seule charge');
+    bt(w, '+ Ajouter un exercice').click(); await pause(150); nommer(w, 'Wrist curl à la barre'); choisir(w, 'Bras gauche'); egal(dit(w), 'À deux mains | Bras gauche + bras droit*', 'le choix se voit'); await enregistrer(w);
+    egal(noms(se.exercices.slice(2)), 'Wrist curl à la barre g, Wrist curl à la barre d', 'une barre aussi se fait bras par bras, si tu le dis'); egal(m.groupesBras(se.exercices).map(function (g) { return g.length; }).join(), '1,1,2', 'côte à côte à l’écran');
+    bt(w, '+ Ajouter un exercice').click(); await pause(150); nommer(w, 'Annulé'); choisir(w, 'Bras gauche'); annuler(w); await pause(350); egal(se.exercices.length, 4, '[temoin] Annuler n’ajoute rien');
+  });
+
+  await cas('2. Il revient comme la dernière fois', async function (w, A, m) {
+    var e = A.store.vide(), p = m.programme('Essai'); p.exercices = m.renumeroter([ex(m, 'Rowing', s3('60', '8'))]); e.programmes = [p];
+    [['2026-11-01', [['Curl', null]]], ['2026-12-01', [['Curl', 'gauche'], ['Curl', 'droit'], ['Presse', null]]]].forEach(function (j) { var s = m.seanceMuscu(p); s.date = j[0]; s.exercices = j[1].map(function (x) { return m.exerciceSeanceVierge({ nom: x[0], cote: x[1], series: [{ chargeCible: '20', repsCible: '8' }] }); }); s.exercices.forEach(function (x) { x.series.forEach(function (y) { y.faite = true; y.chargeReel = '20'; y.repsReel = '8'; }); m.majCatalogue(e, Object.assign({}, x, { cote: null })); }); e.seances.push(s); });
+    A.store.remplacer(e); A.vues.seance.lancer(A.store.etat().programmes[0]); await pause(120);
+    egal(m.faitParBras(A.store.etat(), 'curl') + '/' + m.faitParBras(A.store.etat(), 'presse') + '/' + m.faitParBras(A.store.etat(), 'inconnu'), 'true/false/false', 'il sait comment tu l’as fait');
+    async function prendre(n) { var c = w.document.querySelector('.panneau .champ'); c.focus(); c.value = n; c.dispatchEvent(new w.Event('input', { bubbles: true })); await pause(300); var l = [].filter.call(w.document.querySelectorAll('.panneau li, .panneau [role=option], .panneau .suggestion, .panneau .auto-ligne, .panneau .auto button'), function (x) { return /exercice connu/.test(x.textContent); })[0]; if (!l) return false; l.dispatchEvent(new w.MouseEvent('mousedown', { bubbles: true, cancelable: true })); l.dispatchEvent(new w.Event('pointerdown', { bubbles: true })); l.click(); await pause(80); return true; }
+    bt(w, '+ Ajouter un exercice').click(); await pause(150); vrai(await prendre('Curl'), '[temoin] la suggestion a été prise'); egal(dit(w), 'À deux mains | Bras gauche + bras droit*', 'fait bras par bras la dernière fois : proposé bras par bras'); annuler(w); await pause(350);
+    bt(w, '+ Ajouter un exercice').click(); await pause(150); await prendre('Presse'); egal(dit(w), 'À deux mains* | Bras gauche + bras droit', '[temoin] l’autre reste à deux mains'); annuler(w); await pause(350);
+    bt(w, '+ Ajouter un exercice').click(); await pause(150); choisir(w, 'À deux mains'); await prendre('Curl'); egal(dit(w), 'À deux mains* | Bras gauche + bras droit', 'ton choix passe avant l’habitude');
+  });
+
+  await cas('3. Changer d’avis en séance', async function (w, A, m) {
+    var se = lancer(A, [ex(m, 'Wrist curl', s3('24', '10')), ex(m, 'Rowing', s3('60', '8'))]), P = function () { return A.store.etat().programmes[0].exercices; }; await pause(120);
+    await menu(w, 0, 'Modifier'); egal(dit(w), 'À deux mains* | Bras gauche + bras droit', 'la fiche dit comment il est fait'); choisir(w, 'Bras gauche'); await enregistrer(w);
+    egal(noms(se.exercices), 'Wrist curl g, Wrist curl d, Rowing', 'il se dédouble'); vrai(/Les deux bras dans/.test(popo(w)), 'et demande pour le programme'); bt(w, 'Oui, à chaque').click(); await pause(80); egal(noms(P()), 'Wrist curl g, Wrist curl d, Rowing', 'qui suit');
+    await menu(w, 0, 'Modifier'); egal(dit(w), 'À deux mains | Bras gauche + bras droit*', 'la fiche le relit'); await enregistrer(w); egal(noms(se.exercices), 'Wrist curl g, Wrist curl d, Rowing', '[temoin] enregistrer sans changer ne change rien'); egal(popo(w), '', 'et ne demande rien');
+    await menu(w, 0, 'Modifier'); choisir(w, 'À deux mains'); await enregistrer(w); egal(noms(se.exercices), 'Wrist curl, Rowing', 'revenir à deux mains n’en laisse qu’un'); egal(se.exercices[0].series.map(function (s) { return s.chargeCible + '×' + s.repsCible; }).join(' '), '24×10 24×10 24×10', 'avec ses séries');
+    vrai(/À deux mains dans/.test(popo(w)), 'et demande pour le programme'); bt(w, 'Oui, à chaque').click(); await pause(80); egal(noms(P()), 'Wrist curl, Rowing', 'qui suit aussi');
+  });
+
+  await cas('4. Rien de noté ne se perd', async function (w, A, m) {
+    var se = lancer(A, [ex(m, 'Curl', s3('20', '10'), { cote: 'gauche' }), ex(m, 'Curl', s3('25', '8'), { cote: 'droit' })]), d = w.document; await pause(120);
+    pave(w)._valider(); await pause(40); await menu(w, 0, 'Modifier'); choisir(w, 'À deux mains'); await enregistrer(w);
+    egal(noms(se.exercices) + ' ' + se.exercices[0].series[0].chargeReel, 'Curl g, Curl d 20', 'une série déjà faite : la séance reste bras par bras'); vrai(/déjà notées bras par bras/.test(d.querySelector('.toast').textContent), 'et il le dit');
+    bt(w, 'Oui, à chaque').click(); await pause(80); vrai(/quel bras/.test(popo(w)), 'pour le programme, des charges différentes : il demande lesquelles'); bt(w, 'Droit').click(); await pause(80);
+    var p = A.store.etat().programmes[0].exercices; egal(noms(p) + ' ' + p[0].series[0].chargeCible, 'Curl 25', 'et garde celles du bras choisi');
+    var b = m.reporterSeanceSurProgramme(A.store.etat(), se); egal(p[0].series[0].chargeCible, '25', 'une fin de séance bras par bras n’écrase pas le programme à deux mains');
+    A.store.etat().seances.length = 0; se = lancer(A, [ex(m, 'Curl', s3('20', '10'), { cote: 'gauche' }), ex(m, 'Curl', s3('25', '8'), { cote: 'droit' })]); await pause(100);
+    await menu(w, 0, 'Modifier'); choisir(w, 'À deux mains'); await enregistrer(w); bt(w, 'Gauche').click(); await pause(80); bt(w, 'Non, seulement').click(); await pause(60); se.exercices[0].series.forEach(function (s) { s.chargeReel = '50'; s.repsReel = '5'; s.faite = true; });
+    m.reporterSeanceSurProgramme(A.store.etat(), se); p = A.store.etat().programmes[0].exercices; egal(noms(p) + ' ' + p[0].series[0].chargeCible + '/' + p[1].series[0].chargeCible, 'Curl g, Curl d 20/25', 'et 50 kg à deux mains ne deviennent pas la charge d’un bras');
+  });
+
+  await cas('5. Dans un programme', async function (w, A, m) {
+    var e = A.store.vide(), p = m.programme('Essai'); p.exercices = m.renumeroter([ex(m, 'Curl', s3('20', '10')), ex(m, 'Vieux', s3('20', '10'), { cote: 'droit' })]); e.programmes = [p]; A.store.remplacer(e); p = A.store.etat().programmes[0];
+    A.app.aller('programmes'); await pause(120); var b = bt(w, 'Modifier') || bt(w, 'Éditer') || [].filter.call(w.document.querySelectorAll('.item, .prog, button'), function (x) { return /Essai/.test(x.textContent); }).pop(); b.click(); await pause(200); if (!w.document.querySelector('.panneau .exo') && bt(w, 'Modifier')) { bt(w, 'Modifier').click(); await pause(200); }
+    vrai(w.document.querySelector('.panneau .exo'), '[temoin] l’éditeur est ouvert');
+    function form() { return [].slice.call(w.document.querySelectorAll('[aria-label="Comment tu le fais"]')).pop(); }
+    function chip(t) { [].filter.call(form().children, function (x) { return x.textContent.indexOf(t) === 0; })[0].click(); }
+    await menu(w, 0, 'Modifier'); chip('Bras gauche'); await enregistrer(w); egal(noms(p.exercices), 'Curl g, Curl d, Vieux d', 'il se dédouble aussi');
+    await menu(w, 0, 'Modifier'); chip('À deux mains'); await enregistrer(w); egal(noms(p.exercices), 'Curl, Vieux d', 'et se réunit'); egal(w.document.querySelectorAll('.panneau .exo').length, 2, 'l’écran suit');
+    await menu(w, 1, 'Modifier'); egal([].map.call(form().children, function (x) { return x.textContent + (x.getAttribute('aria-pressed') === 'true' ? '*' : ''); }).join(' | '), 'À deux mains | Bras gauche + bras droit | Bras droit seulement*', 'un bras déjà précisé reste dit, il n’est pas changé en douce'); await enregistrer(w); egal(p.exercices[1].cote, 'droit', '[temoin] et le reste');
+    bt(w, '+ Ajouter un exercice').click(); await pause(150); var c = [].slice.call(w.document.querySelectorAll('.panneau')).pop().querySelector('.champ'); c.value = 'Neuf'; c.dispatchEvent(new w.Event('input', { bubbles: true })); chip('Bras gauche'); await enregistrer(w); egal(noms(p.exercices.slice(2)), 'Neuf g, Neuf d', 'un ajout aussi'); egal(w.document.querySelectorAll('.panneau .exo').length, 4, 'affiché tout de suite');
+    var r = JSON.parse(JSON.stringify(A.store.etat())); egal(JSON.stringify(r).indexOf('"bras"'), -1, 'aucune donnée neuve dans le carnet');
+  });
+
+  await cas('6. Ce que la relecture a trouvé, en séance', async function (w, A, m) {
+    var G = function (c) { return ex(m, 'Curl', s3('20', '10'), { cote: c || 'gauche' }); }, P = function () { return A.store.etat().programmes[0].exercices; }, neuf = function (l) { A.store.etat().seances.length = 0; return lancer(A, l); };
+    var se = lancer(A, [G(), G('droit')]); await pause(120); await menu(w, 0, 'Modifier'); nommer(w, 'Curl barre'); choisir(w, 'À deux mains'); await enregistrer(w);
+    vrai(/C’est le même exercice/.test(popo(w)) || /C’est le même exercice/.test(w.document.body.textContent), '[temoin] le renommage pose sa question'); bt(w, 'Oui, garder').click(); await pause(120); if (bt(w, 'Oui, à chaque')) { bt(w, 'Oui, à chaque').click(); await pause(100); }
+    egal(noms(se.exercices) + ' / ' + noms(P()), 'Curl barre / Curl barre', 'renommer ET passer à deux mains : l’exercice ne redevient pas « gauche », le programme suit');
+    se = neuf([G()]); await pause(120); await menu(w, 0, 'Modifier'); choisir(w, 'À deux mains'); await enregistrer(w); vrai(/À deux mains dans/.test(popo(w)), 'un seul bras vers deux mains : il demande aussi pour le programme'); bt(w, 'Oui, à chaque').click(); await pause(80); egal(noms(se.exercices) + ' / ' + noms(P()), 'Curl / Curl', 'et les deux suivent');
+    se = neuf([G()]); await pause(120); pave(w)._valider(); await pause(30); await menu(w, 0, 'Modifier'); choisir(w, 'À deux mains'); await enregistrer(w); egal(noms(se.exercices), 'Curl g', 'une série notée au gauche garde son bras'); if (bt(w, 'Non, seulement')) bt(w, 'Non, seulement').click(); await pause(60);
+    se = neuf([G(), G('droit')]); await pause(120); await menu(w, 0, 'Séparer'); await menu(w, 0, 'Modifier'); nommer(w, 'Curl lourd'); choisir(w, 'Bras gauche + '); await enregistrer(w); if (bt(w, 'Non, c’en est')) bt(w, 'Non, c’en est').click(); await pause(80);
+    egal(noms(se.exercices), 'Curl lourd g, Curl lourd d', 'une paire séparée se réunit sans créer de troisième');
+    var cat = m.trouverCatalogue(A.store.etat(), 'curl-lourd') || m.trouverCatalogue(A.store.etat(), m.slug('Curl lourd')); egal(cat && cat.cote, null, 'et le nom ne retient aucun bras');
+  });
+
+  await cas('7. Ce que la relecture a trouvé, au programme', async function (w, A, m) {
+    var e = A.store.vide(), p = m.programme('Essai'); p.exercices = m.renumeroter([ex(m, 'Curl', s3('20', '10'), { cote: 'gauche' }), ex(m, 'Curl', s3('25', '8'), { cote: 'droit' }), ex(m, 'Presse', s3('60', '8'))]); e.programmes = [p]; m.majCatalogue(e, { nom: 'Perso', cote: 'gauche', typeCharge: 'kg' }); A.store.remplacer(e); p = A.store.etat().programmes[0];
+    A.app.aller('programmes'); await pause(120); var b = bt(w, 'Modifier') || [].filter.call(w.document.querySelectorAll('.item, .prog, button'), function (x) { return /Essai/.test(x.textContent); }).pop(); b.click(); await pause(200); if (!w.document.querySelector('.panneau .exo') && bt(w, 'Modifier')) { bt(w, 'Modifier').click(); await pause(200); }
+    function pan() { return [].slice.call(w.document.querySelectorAll('.panneau')).pop(); }
+    function chip(t) { [].filter.call(pan().querySelector('[aria-label="Comment tu le fais"]').children, function (x) { return x.textContent.indexOf(t) === 0; })[0].click(); }
+    await menu(w, 1, 'Modifier'); var c = [].filter.call(pan().querySelectorAll('textarea'), function (x) { return /Tenue 3 s/.test(x.placeholder); })[0]; c.value = 'Lent'; c.dispatchEvent(new w.Event('input', { bubbles: true })); chip('À deux mains'); await enregistrer(w); bt(w, 'Gauche').click(); await pause(100);
+    egal(noms(p.exercices) + ' ' + p.exercices[0].consigne + ' ' + p.exercices[0].series[0].chargeCible, 'Curl, Presse Lent 20', 'modifié depuis le droit : la consigne reste, avec les séries du bras choisi');
+    egal(m.trouverCatalogue(A.store.etat(), m.slug('Curl')).cote, null, 'le nom ne retient aucun bras');
+    await menu(w, 1, 'Modifier'); c = pan().querySelector('.champ'); c.value = 'Perso'; c.dispatchEvent(new w.Event('input', { bubbles: true })); await pause(300); var o = [].filter.call(pan().querySelectorAll('.auto-opt'), function (x) { return /exercice connu/.test(x.textContent) && /Perso/.test(x.textContent); })[0]; vrai(o, '[temoin] le nom connu est proposé'); o.click(); await pause(60); await enregistrer(w);
+    egal(noms(p.exercices), 'Curl, Perso', 'reprendre un nom connu ne met pas « gauche » derrière une fiche qui dit « à deux mains »');
+  });
+
+  await cas('8. Sur un petit téléphone', async function (w, A, m) {
+    lancer(A, [ex(m, 'Curl', s3('20', '10'), { cote: 'droit' })]); await pause(120); await menu(w, 0, 'Modifier'); var l = puces(w);
+    egal(l.length, 3, '[temoin] trois choix'); egal(l.filter(function (b) { var r = b.getBoundingClientRect(); return r.height < 43.5 || r.right > 320 || r.left < 0; }).length, 0, 'chacun se touche au pouce et tient dans l’écran');
+  }, 320, 640);
+
+  document.getElementById('score').textContent = bons + ' / ' + total + '  (' + R + ')';
+  document.title = bons + '/' + total + ' — à deux mains ou bras par bras';
+})();
+</script></body></html>

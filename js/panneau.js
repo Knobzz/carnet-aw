@@ -278,6 +278,12 @@
 
     var valider = null;
 
+    /* COMMENT ON LE FAIT — `options.bras`, donne par l'appelant : 'mains' (une
+       charge pour les deux), 'bras' (gauche et droit, chacun ses series) ou 'seul'
+       (un bras deja precise). La reponse part dans `onFini` : c'est l'appelant
+       qui sait dedoubler, et « Annuler » n'a donc rien a defaire. */
+    var bras = options.bras || null, brasChoisi = false, seul = bras === 'seul' ? exo.cote : null;
+
     /* ANNULER ANNULE. La fiche ecrit dans l'exercice A CHAQUE APPUI (36
        endroits) : « Annuler », la croix et le Retour gardaient donc tout, sans
        le dire. On photographie a l'ouverture et on repose la photo si on sort
@@ -396,6 +402,7 @@
            l'autocompletion aurait touche aussi le champ des outils, qui
            n'a pas d'etages. */
         majFicheOuverte(it.nom || champNom.value);
+        proposerBras(it);
 
         /* Une entrée du dictionnaire ne remplit QUE les muscles — décision
            de MB, 2026-10-23. Le type de charge, le côté, la prise et les
@@ -413,7 +420,9 @@
         exo.aw = it.aw;
         exo.typeCharge = it.typeCharge;
         exo.colonnes = A.m.colonnes(it);
-        exo.cote = A.m.coteValide(it.cote);
+        /* Une fiche qui DIT comment l'exercice se fait ne le change pas dans son
+           dos parce qu'on reprend un autre nom. */
+        if (options.neuf || !options.bras) exo.cote = A.m.coteValide(it.cote);
         exo.muscles = A.m.muscles(it);
         exo.prise = A.m.priseValide(it.prise);
         exo.forces = (it.forces || []).slice();
@@ -422,7 +431,6 @@
         btAw.setAttribute('aria-pressed', exo.aw ? 'true' : 'false');
         selCharge.value = exo.typeCharge;
         rafraichirColonnes();
-        rafraichirCote();
         rafraichirPrise();
         rafraichirMuscles();
         if (selForces) rafraichirForces();
@@ -986,9 +994,41 @@
          champs. C'est la SAISIE qui disparaît, pas la donnée — un carnet
          importé d'avant reste entier.
 
+         CE N'EST PAS LE RETOUR DU CÔTÉ. MB, 27/12 : « wrist curl à la barre
+         peut se faire à deux mains ou une main, à voir pour mettre une option
+         bras gauche + bras droit ». On demande COMMENT il se fait, pas quel
+         côté c'était.
+
          `rafraichirPrise` est appelée plus haut, dans `prendre()` : elle
          reste définie, et ne fait plus rien. */
-      function rafraichirCote() {}
+      var boiteBras = h('div', { class: 'enrobe', role: 'group', 'aria-label': 'Comment tu le fais' });
+      function rendreBras() {
+        A.ui.vider(boiteBras);
+        [['mains', 'À deux mains'], ['bras', 'Bras gauche + bras droit'],
+         A.m.autreBras(seul) ? ['seul', 'Bras ' + A.m.nomCote(seul).toLowerCase() + ' seulement'] : null
+        ].forEach(function (q) {
+          if (!q) return;
+          var b = h('button', { type: 'button', class: 'puce', text: q[1], 'aria-pressed': bras === q[0] ? 'true' : 'false' });
+          b.addEventListener('click', function () {
+            bras = q[0]; brasChoisi = true;
+            Array.prototype.forEach.call(boiteBras.children, function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+          });
+          boiteBras.appendChild(b);
+        });
+      }
+      /* UN EXERCICE QU'ON REPREND revient comme la derniere fois. Seulement a
+         l'ajout, et jamais par-dessus un choix deja fait. */
+      function proposerBras(it) {
+        if (!options.bras || !options.neuf || brasChoisi) return;
+        seul = it.duDictionnaire ? null : A.m.coteValide(it.cote);
+        bras = A.m.faitParBras(etat(), A.m.slug(it.nom)) ? 'bras' : A.m.autreBras(seul) ? 'seul' : 'mains';
+        rendreBras();
+      }
+      if (options.bras) {
+        rendreBras();
+        c.appendChild(A.ui.groupe('Comment tu le fais', boiteBras,
+          'Bras gauche + bras droit : chaque bras a ses séries, ses charges et son historique.'));
+      }
       function rafraichirPrise() {}
 
       /* ---- LE REPOS, EN MINUTES PUIS EN SECONDES ----
@@ -2092,6 +2132,8 @@
           if (!A.m.estMaterielDeSalle(o)) A.m.majCatalogueOutils(etat(), o);
         });
         if (!exo.structures) exo.structures = [];
+        /* A l'ajout, un bras retenu autrefois ne passe pas sous la reponse. */
+        if (options.neuf && bras && bras !== 'seul') exo.cote = null;
         A.m.majCatalogue(etat(), exo);
         return true;
       };
@@ -2103,7 +2145,7 @@
           enregistre = true;
           var ancienNom = JSON.parse(avant).nom, dejaLa = A.m.usagesExercice(etat(), exo.nom, exo);
           fermer();
-          onFini && onFini(exo);
+          onFini && onFini(exo, bras);
           if (!ancienNom || !A.m.slug(exo.nom) || A.m.slug(ancienNom) === A.m.slug(exo.nom)) return;
           var u = A.m.usagesExercice(etat(), ancienNom);
           if (!u.seances && !u.programmes) return;
@@ -2126,6 +2168,17 @@
     ouverte = photo();
   }
 
-  A.panneau = { ouvrir: ouvrirPanneau, editerExercice: editerExercice,
+  /* DEUX BRAS REDEVIENNENT UN EXERCICE : si leurs series prevues different, on
+     demande lesquelles garder. */
+  function garderQuelBras(groupe, suite) {
+    function cibles(x) { return JSON.stringify(x.series.map(function (s) { return [s.type, s.chargeCible, s.repsCible, s.dureeCible]; })); }
+    var l = A.m.gaucheDAbord(groupe);
+    if (cibles(l[0]) === cibles(l[1])) { suite(l[0], l[1]); return; }
+    A.ui.feuille('À deux mains : garder les séries de quel bras ?', l.map(function (x, i) {
+      return { nom: A.m.nomCote(x.cote) + ', ' + A.m.resumeCiblesExercice(x), action: function () { suite(x, l[1 - i]); } };
+    }));
+  }
+
+  A.panneau = { ouvrir: ouvrirPanneau, editerExercice: editerExercice, garderQuelBras: garderQuelBras,
                 choisirOutils: choisirOutils, voirPlanche: voirPlanche };
 })(window.App || (window.App = {}));

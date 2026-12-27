@@ -15,6 +15,17 @@ qui disparaît, pas la donnée.
 
 ---
 
+## 2.1.0
+
+- **« Comment tu le fais »**, dans la fiche de chaque exercice : **à deux mains**, ou
+  **bras gauche + bras droit**. À deux mains par défaut, barre comprise.
+- **Un exercice qu'on ajoute revient comme la dernière fois** : si tu l'as fait bras par
+  bras, c'est ce qui est proposé.
+- **On peut revenir à deux mains.** Des séries déjà faites bras par bras restent telles
+  quelles, rien n'est effacé.
+
+---
+
 ## 2.0.0
 
 - **L'exercice en cours montre toutes ses séries**, chacune avec son ✓. Valide-les une

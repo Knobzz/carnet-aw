@@ -187,7 +187,30 @@
             { nom: 'Modifier l’exercice', action: function () {
                 /* TOUTE LA LISTE : renommer peut changer aussi l'autre bras. Le
                    panneau vient de se fermer, personne ne tape. */
-                A.panneau.editerExercice(ep, {}, function () { sauver(true); refaireListe(); });
+                var g = A.m.groupesBras(prog.exercices).filter(function (x) { return x.indexOf(ep) >= 0; })[0];
+                var fait = g.length === 2 ? 'bras' : A.m.autreBras(ep.cote) ? 'seul' : 'mains';
+                var avant = A.m.photoExercice(ep), separe = g.length === 1 && A.m.jumeauDe(prog.exercices, ep);
+                A.panneau.editerExercice(ep, { bras: fait }, function (x, voulu) {
+                  function fini() {
+                    /* Le nom ne retient pas UN bras : le prochain ajout les vaut tous. */
+                    var cat = fait === 'bras' || voulu === 'bras' ? A.m.trouverCatalogue(A.store.etat(), A.m.slug(ep.nom)) : null;
+                    if (cat) cat.cote = null;
+                    sauver(true); refaireListe();
+                  }
+                  if (!voulu || voulu === fait) { fini(); return; }
+                  if (voulu === 'bras') {
+                    if (separe && prog.exercices.indexOf(separe) >= 0) A.m.copierChangements(avant, ep, separe, A.m.exerciceProgramme);
+                    if (!A.m.reunirBras(prog.exercices, ep)) A.m.dedoublerBras(prog.exercices, ep, 'gauche', A.m.exerciceProgramme);
+                  } else if (g.length === 2) {
+                    /* C'EST `ep` QU'ON GARDE, lui qui vient d'etre modifie ; du bras
+                       choisi, on ne prend que les series. */
+                    A.panneau.garderQuelBras(g, function (garde) {
+                      ep.series = garde.series;
+                      A.m.fusionnerBras(prog.exercices, ep, g[0] === ep ? g[1] : g[0]); fini();
+                    });
+                  } else { ep.cote = null; A.m.majCatalogue(A.store.etat(), ep); }
+                  fini();
+                });
               } },
             { nom: A.m.groupesBras(prog.exercices).some(function (g) { return g.length === 2 && g.indexOf(ep) >= 0; })
                 ? 'Séparer les deux bras'
@@ -245,13 +268,14 @@
       var btAjout = h('button', { class: 'bt bt-large', text: '+ Ajouter un exercice' });
       btAjout.addEventListener('click', function () {
         var brouillon = A.m.exerciceProgramme({});
-        A.panneau.editerExercice(brouillon, { titre: 'Ajouter un exercice' }, function () {
+        A.panneau.editerExercice(brouillon, { titre: 'Ajouter un exercice', bras: 'mains', neuf: true }, function (x, voulu) {
           var ep = A.m.exerciceProgramme(brouillon);
           ep.series = [A.m.serieProgramme({})];
           prog.exercices.push(ep);
           A.m.renumeroter(prog.exercices);
+          if (voulu === 'bras') A.m.dedoublerBras(prog.exercices, ep, 'gauche', A.m.exerciceProgramme);
           majVide();
-          listeExos.appendChild(blocExo(ep));
+          refaireListe();
           sauver(true);
         });
       });
