@@ -533,17 +533,18 @@
     window.visualViewport.addEventListener('resize', function () {
       var a = document.activeElement;
       if (!a || (a.tagName !== 'INPUT' && a.tagName !== 'TEXTAREA')) return;
-      var r = a.getBoundingClientRect();
+      /* En seance, c'est toute la serie qu'il faut voir : « Valider » est sous le champ. */
+      var n = a.closest('.serie.active') || a, r = n.getBoundingClientRect();
       var bas = window.visualViewport.height + window.visualViewport.offsetTop;
       /* La barre et le repos remontent AVEC le clavier : un champ de la page
-         peut etre cache derriere eux. Un panneau ou le pave passe devant. */
-      if (!a.closest('.panneau, .popo, .serie.active')) {
+         peut etre cache derriere eux. Un panneau passe devant. */
+      if (!a.closest('.panneau, .popo')) {
         ['.onglets', '.chrono.visible'].forEach(function (s) {
           var n = document.querySelector(s);
           if (n && n.offsetHeight) bas = Math.min(bas, n.getBoundingClientRect().top);
         });
       }
-      if (r.bottom > bas - 8) a.scrollIntoView({ block: 'center' });
+      if (r.bottom > bas - 8) n.scrollIntoView({ block: n === a ? 'center' : 'nearest' });
     });
   }
 

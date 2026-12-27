@@ -17,12 +17,13 @@
   function sauver() { A.store.sauver(); }
 
   /* ------------------------------------------------------------------
-     LA SERIE EN COURS — une seule, et c'est elle le pave du bas.
+     LA SERIE EN COURS — une seule, et c'est elle qui s'ouvre dans la liste.
 
      Ses identifiants plutot que ses objets : changer d'onglet redessine tout,
      et un import remplace l'etat entier. */
   var ici = null;                     // { exo: id, serie: id }
   var avanceA = 0;                    // quand on est passe seul a la suivante
+  var ouverteA = 0;                   // quand un appui sur la liste a ouvert une serie
   var derniere = null;                // { exo, serie } qu'on vient de valider
 
   /* Par ses identifiants : un menu refait l'ecran pendant le repos. */
@@ -85,7 +86,12 @@
     return null;
   }
 
-  function activer(cible, defiler) {
+  /* `tenir` rend la hauteur a l'ecran de ce qui ne doit pas bouger — le bouton
+     sous le pouce, la ligne qu'on vient de toucher. Ouvrir une serie en replie
+     une autre : sans ca, la page filerait sous le doigt. Page deja tout en haut,
+     il n'y a rien a remonter : la, et la seulement, ca bouge. */
+  function activer(cible, defiler, tenir) {
+    var y = tenir ? tenir() : null;
     ici = cible;
     refs.blocs.forEach(function (b) {
       var ouvert = false;
@@ -98,20 +104,24 @@
       });
       b.bloc.classList.toggle('ouvert', ouvert);
       b.maj();
-      if (ouvert && defiler && b.bloc.scrollIntoView) b.bloc.scrollIntoView({ block: 'nearest' });
     });
-    var a = hote.querySelector('.serie.active');
-    document.documentElement.style.setProperty('--pave', (a ? a.offsetHeight : 0) + 'px');
+    var a = hote.querySelector('.serie.active'), y2 = a && y != null ? tenir() : null;
+    if (y2 != null) window.scrollBy(0, y2 - y);
+    if (a && defiler) a.scrollIntoView({ block: 'nearest' });
+  }
+  function hautDuBouton() {
+    var b = hote.querySelector('.serie.active .serie-ok');
+    return b ? b.getBoundingClientRect().top : null;
   }
 
   /* Apres un ajout, un retrait ou une edition : la serie en cours existe-t-elle
      encore ? Sinon on passe a la prochaine, jamais a rien par surprise. */
-  function revoir() {
+  function revoir(defiler) {
     var b = ici && blocDe(ici.exo);
     var la = b && b.exos.some(function (x) {
       return x.id === ici.exo && x.series.some(function (s) { return s.id === ici.serie; });
     });
-    activer(la ? ici : prochaine());
+    activer(la ? ici : prochaine(), defiler);
   }
 
   /* ------------------------------------------------------------------
@@ -119,6 +129,13 @@
      ------------------------------------------------------------------ */
   function majTotaux() {
     if (!refs) return;
+    /* LES NOTES DU DESSUS APPARAISSENT au premier chiffre : la serie ouverte
+       descendait, et le second appui sur + tombait sur « Précédent ». */
+    var vue = hote.querySelector('.serie.active'), y = vue && vue.getBoundingClientRect().top;
+    ecrireTotaux();
+    if (vue) window.scrollBy(0, vue.getBoundingClientRect().top - y);
+  }
+  function ecrireTotaux() {
     /* LE POIDS DU JOUR DE LA SEANCE, pas celui d'aujourd'hui. */
     var pe = seance ? A.m.poidsAuJour(etat(), seance.date) : null;
     var v = A.m.volumeSeance(seance, pe ? pe.poids : null);
@@ -273,33 +290,17 @@
         var p = proposer(id);
         champs[id].placeholder = p || '—';
       });
-      if (paire) majBras();
       if (disques && ici && ici.serie === serie.id) majDisques();
     };
 
-    /* GAUCHE | DROIT, avec ce qui est fait de chaque cote. */
-    var bras = null;
-    function majBras() {
-      Array.prototype.forEach.call(bras.children, function (b, i) {
-        var l = paire[i].series;
-        b.lastChild.textContent = l.filter(function (s) { return s.faite; }).length + ' sur ' + l.length;
-      });
-    }
-    if (paire) {
-      bras = h('div', { class: 'bras', role: 'group', 'aria-label': 'Bras' }, paire.map(function (x) {
-        var b = h('button', { type: 'button', 'aria-pressed': x === exo ? 'true' : 'false' },
-          A.m.nomCote(x.cote), h('small'));
-        b.addEventListener('click', function () {
-          if (x === exo) return;
-          /* Le meme rang de l'autre bras ; s'il est fait, ce qui lui reste. */
-          var i = exo.series.indexOf(serie), l = x.series;
-          var s = l[i] && !l[i].faite ? l[i]
-                : l.filter(function (y) { return !y.faite; })[0] || l[i] || l[l.length - 1];
-          activer({ exo: x.id, serie: s.id });
-        });
-        return b;
-      }));
-    }
+    /* CE QUE LA LISTE MONTRE DE CETTE SERIE : ce qui est ecrit, sinon ce qui
+       est propose. FAITE, seulement ce qui est ecrit : une charge jamais notee
+       ne doit pas s'y lire en dore. */
+    ligne._texte = function () {
+      var vu = {};
+      cols.forEach(function (id) { vu[A.m.colonne(id).reel] = serie[A.m.colonne(id).reel] || (serie.faite ? '' : proposer(id)); });
+      return A.m.texteSerie(exo, vu, !!paire);
+    };
 
     /* LES DISQUES A METTRE, sous la charge. Un appui ouvre les tiens. */
     var disques = null;
@@ -403,9 +404,9 @@
         return { lettre: String(v),
                  nom: ({ 6: 'il restait 4 reps', 7: 'il restait 3 reps', 8: 'il restait 2 reps',
                          9: 'il restait 1 rep', 10: 'rien de plus' })[v],
-                 action: function () { serie.rpe = v; majRpe(); sauver(true); } };
+                 action: function () { serie.rpe = v; majRpe(); majTotaux(); sauver(true); } };
       }).concat([
-        { nom: 'Effacer le RPE', action: function () { serie.rpe = null; majRpe(); sauver(true); } }
+        { nom: 'Effacer le RPE', action: function () { serie.rpe = null; majRpe(); majTotaux(); sauver(true); } }
       ]));
     }
 
@@ -417,7 +418,7 @@
       minuteurLong = setTimeout(function () {
         longFait = true;
         /* PENDANT LE REPOS, l'appui long note la serie qu'on vient de FINIR : le
-           pave est deja sur la suivante, qui n'a pas commence. */
+           bouton est deja sur la suivante, qui n'a pas commence. */
         var finie = !serie.faite && A.ui.chrono.actif() && !A.ui.chrono.enEffort() && ligneDe(derniere);
         (finie ? finie._rpe : ouvrirRpe)();
       }, 550);
@@ -483,16 +484,15 @@
       /* ET ON PASSE A LA SUIVANTE : le pouce ne bouge pas. */
       if (serie.faite) derniere = { exo: exo.id, serie: serie.id };
       /* …sauf si on en regarde une autre : elle ne doit pas filer sous le doigt. */
-      if (serie.faite && ici && ici.serie === serie.id) { avanceA = Date.now(); activer(prochaine(), true); }
+      if (serie.faite && ici && ici.serie === serie.id) { avanceA = Date.now(); activer(prochaine(), true, hautDuBouton); }
     }
     ligne._valider = valider;
     ligne._rpe = ouvrirRpe;
 
-    ligne.appendChild(h('div', { class: 'pave-nom', text: exo.nom
-      + (exo.cote ? ', ' + A.m.nomCote(exo.cote).toLowerCase() : '') }));
+    if (exo.cote) ligne.appendChild(h('div', { class: 'serie-bras', text: A.m.autreBras(exo.cote)
+      ? 'Bras ' + A.m.nomCote(exo.cote).toLowerCase() : A.m.nomCote(exo.cote) }));
     ligne.appendChild(num);
     ligne.appendChild(btPrec);
-    if (bras) ligne.appendChild(bras);
     cols.forEach(function (id) {
       var def = A.m.colonne(id), texte = def.mode(tc) === 'text';
       ligne.appendChild(h('div', { class: 'pas' + (texte ? ' texte' : '') },
@@ -576,7 +576,7 @@
           if (!la && x.series[r] && !x.series[r].faite) la = { exo: x.id, serie: x.series[r].id };
         });
       }
-      activer(la || { exo: exo.id, serie: exo.series[0].id }, true);
+      activer(la || { exo: exo.id, serie: exo.series[0].id }, true, function () { return ouvrir.getBoundingClientRect().top; });
     });
 
     /* La consigne est une instruction d'exécution : elle est rendue visible,
@@ -642,6 +642,70 @@
       zone.appendChild(liste);
       return liste;
     });
+    if (paire) paire.forEach(function (x) { zone.insertBefore(h('b', { class: 'cran-bras', text: A.m.nomCote(x.cote) }), listes[0]); });
+
+    /* UN DOUBLE APPUI OUVRE LA SERIE, puis tombait DEDANS : sur « Précédent »,
+       qui ecrasait ce qui etait note. La serie ouverte n'ecoute qu'apres. */
+    zone.addEventListener('click', function (e) {
+      if (Date.now() - ouverteA < 500 && e.target.closest('.serie.active')) { e.stopPropagation(); e.preventDefault(); }
+    }, true);
+
+    /* TOUTES LES SERIES, chacune avec son ✓ — choix de MB du 27/12 : « que
+       l'exercice selectionne montre les plusieurs series a l'ecran, et les
+       valider comme avant ». Celle en cours s'ouvre sous la sienne.
+
+       Un cran par serie, GARDE d'une fois a l'autre : refait a chaque frappe,
+       il perdrait le focus et l'appui en cours. L'ordre a l'ecran vient de
+       `order` ; aucune ligne de saisie ne change de place dans la page. Les
+       crans passent AVANT elles, rang par rang : c'est l'ordre de lecture. */
+    var crans = {}, touche = 0;
+    function cranDe(x, s, liste) {
+      if (crans[s.id]) return crans[s.id];
+      function ligne() { return liste.children[x.series.indexOf(s)]; }
+      function haut() { return (c.offsetHeight ? c : ligne()).getBoundingClientRect().top; }
+      function ouvrirSerie() { ouverteA = Date.now(); activer({ exo: x.id, serie: s.id }, true, haut); }
+      var voir = h('button', { type: 'button', class: 'cran-voir' }, h('b'), h('span'), h('small'));
+      var coche = h('button', { type: 'button', class: 'cran-ok' });
+      coche.appendChild(A.ui.svg(A.ui.CHEMIN_OK));
+      var c = h('div', { class: 'cran' }, voir, coche);
+      voir.addEventListener('click', ouvrirSerie);
+      coche.addEventListener('click', function () {
+        /* Un double appui ne defait pas ce qu'il vient de faire, et ne touche
+           pas la serie arrivee entre-temps sous le doigt. */
+        if (Date.now() - Math.max(touche, avanceA) < 500) return;
+        touche = Date.now();
+        /* On l'ouvre d'abord : si elle demande une valeur, son champ est la. */
+        ouvrirSerie();
+        ligne()._valider();
+      });
+      return crans[s.id] = zone.insertBefore(c, listes[0]);
+    }
+    function majCrans() {
+      var vus = {}, ordre = paire || exos;
+      var n = ordre.reduce(function (m, x) { return Math.max(m, x.series.length); }, 0);
+      for (var r = 0; r < n; r++) ordre.forEach(function (x, rangee) {
+          var liste = listes[exos.indexOf(x)], i = r, s = x.series[i], l = liste.children[i];
+          if (!s || !l) return;
+          vus[s.id] = 1;
+          var c = cranDe(x, s, liste), rec = l._record(), prec = l.querySelector('.serie-prec');
+          var nom = 'série ' + (i + 1) + (paire ? ', ' + A.m.nomCote(x.cote).toLowerCase() : '') + ' : ' + l._texte();
+          c.className = 'cran' + (s.faite ? ' fait' : '') + (ici && ici.serie === s.id ? ' la' : '') + (rec ? ' record' : '');
+          l.classList.toggle('record', !!rec);
+          /* Gauche AVANT droit au meme rang, sinon la grille decale la rangee. */
+          c.style.order = 3 * i + rangee;
+          l.style.order = 3 * i + 2;
+          if (paire) c.style.gridColumn = String(rangee + 1);
+          var num = l.querySelector('.serie-num');
+          c.firstChild.children[0].textContent = num.textContent;
+          c.firstChild.children[1].textContent = l._texte();
+          c.firstChild.children[2].textContent = s.rpe != null ? 'RPE ' + s.rpe
+            : !paire && prec._prec ? 'avant ' + prec.textContent : '';
+          c.firstChild.setAttribute('aria-label', 'Ouvrir la ' + nom + (s.faite ? ', faite' : ', à faire') + (rec ? ', record' : ''));
+          c.lastChild.setAttribute('aria-label', 'Valider la ' + nom);
+          c.lastChild.setAttribute('aria-pressed', s.faite ? 'true' : 'false');
+      });
+      Object.keys(crans).forEach(function (id) { if (!vus[id]) { crans[id].remove(); delete crans[id]; } });
+    }
 
     /* LES POINTS ET LA PHRASE, relus d'un bloc : aucun champ ici, donc rien a
        perdre a les refaire. Deux bras : deux rangees. */
@@ -670,6 +734,7 @@
         });
         points.appendChild(rang);
       });
+      majCrans();
     }
     var moi = { exos: exos, bloc: bloc, listes: listes, maj: maj };
     refs.blocs.push(moi);
@@ -710,7 +775,7 @@
           renumeroter(x, listes[a]);
           rafraichirPrecedents(x, listes[a]);
         });
-        majTotaux(); revoir(); sauver();
+        majTotaux(); revoir(true); sauver();
       }
       var l = exos.filter(function (x) { return x.series.length > 1; });
       if (!l.length) { A.ui.toast('Un exercice garde au moins une série.'); return; }
@@ -963,14 +1028,20 @@
 
     carte.appendChild(corps);
     hote.appendChild(carte);
-    /* LE PAVE S'EFFACE pendant qu'on ecrit ailleurs : avec le clavier ouvert, il
-       ne resterait pas une ligne de note a lire. Il revient avec un retard, sinon
-       il se poserait sous le doigt qui vise « Terminer ». */
-    var minuteurPave = null;
-    carte.addEventListener('focusin', function () { clearTimeout(minuteurPave); document.body.classList.add('saisie-ailleurs'); });
-    carte.addEventListener('focusout', function () {
-      clearTimeout(minuteurPave);
-      minuteurPave = setTimeout(function () { document.body.classList.remove('saisie-ailleurs'); }, 350);
+    /* LE REPOS ET LES ONGLETS S'EFFACENT pendant qu'on ecrit ici : avec le clavier
+       ouvert, ils couvriraient la note — ou « Valider », sous le chiffre qu'on
+       tape. Ils reviennent avec un retard, sinon ils se poseraient sous le doigt
+       qui vise « Terminer ». */
+    var minuteurBas = null;
+    [carte, refs.exos].forEach(function (z) {
+      z.addEventListener('focusin', function (e) {
+        if (!/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+        clearTimeout(minuteurBas); document.body.classList.add('saisie-ailleurs');
+      });
+      z.addEventListener('focusout', function () {
+        clearTimeout(minuteurBas);
+        minuteurBas = setTimeout(function () { document.body.classList.remove('saisie-ailleurs'); }, 350);
+      });
     });
 
     var btFin = h('button', { class: 'bt bt-large bt-primaire', text: 'Terminer la séance' });
@@ -1000,11 +1071,10 @@
         A.app.aller('seance');
       });
     hote.appendChild(btJeter);
-    hote.appendChild(h('div', { class: 'pave-cale' }));
     document.body.classList.remove('saisie-ailleurs');
 
     majTotaux();
-    revoir();
+    revoir(true);
   }
 
   /* FINIR UNE SEANCE, d'ou qu'on vienne : le bouton du bas, ou la question

@@ -3,7 +3,7 @@
   'use strict';
   var h = A.ui.h;
 
-  window.APP_VERSION = '1.99.0';
+  window.APP_VERSION = '2.0.0';
 
   var ONGLETS = [
     { id: 'seance',     nom: 'Séance',    icone: 'M7 7v10M17 7v10M7 12h10M3 9.5v5M21 9.5v5' },
@@ -72,8 +72,10 @@
 
   function aller(id) {
     courant = id;
-    rafraichir();
+    /* EN HAUT D'ABORD : la vue peut ensuite descendre jusqu'a ce qui compte,
+       comme la serie en cours. */
     window.scrollTo(0, 0);
+    rafraichir();
   }
 
   function rafraichir() {

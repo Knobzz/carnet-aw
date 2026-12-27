@@ -1910,6 +1910,19 @@
     { nom: 'Tate press', groupe: 'triceps',
       aussi: ['Tate press à un bras avec haltère', 'Extension coudes ouverts'],
       muscles: ['triceps', 'ancone'] },
+    /* LE PRESS, SEULE GRANDE TECHNIQUE SANS FICHE — MB, 27/12 : « Oui,
+       ajoute le press de table ». Avant, « Press de table » rendait
+       « Grand pectoral » a cause du mot « press ».
+
+       LES DEUX MUSCLES VIENNENT DE GEGNS GYM (Armwrestling press
+       technique) : « using your tricep and shoulder muscles », triceps
+       d'abord — d'ou le groupe. Les pectoraux n'ont que Wikipedia : dehors.
+
+       PAS DE « Side press » EN ECRITURE, bien que VOA nomme ainsi sa
+       machine : « Presse de cote » mene deja a la side pressure. */
+    { nom: 'Press de table', groupe: 'triceps',
+      aussi: ['Press de bras de fer', 'Press bras de fer', 'Armwrestling press', 'Arm wrestling press'],
+      muscles: ['deltoide', 'triceps'] },
     { nom: 'Side pressure à la poulie', groupe: 'epaules',
       aussi: ['Presse de côté', 'Side pressure'],
       muscles: ['grand_pectoral', 'deltoide', 'coraco_brachial',

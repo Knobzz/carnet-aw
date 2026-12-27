@@ -181,6 +181,18 @@
            + 'blessés.',
       source: 'arbitrage de MB, inscrit dans le dictionnaire du carnet'
     },
+    'Press de table': {
+      faire: 'Coude posé, poignet fermé et verrouillé, on amène l’épaule '
+           + 'au-dessus de la main. On pousse vers le BAS avec le triceps, '
+           + 'l’épaule et le poids du corps, coude près du corps.',
+      pourquoi_aw: 'C’est une grande technique de table, à côté du hook et '
+           + 'du toproll. La side pressure pousse de côté ; le press pousse '
+           + 'vers le bas.',
+      garde: 'Une épaule qui reste loin de la main : le bras pousse alors '
+           + 'tout seul.',
+      source: 'Gegns Gym, Armwrestling Press Technique ; Voice of '
+            + 'Armwrestling, King’s Move et Press and Side Pressure'
+    },
     'Side pressure à la poulie': {
       faire: 'À la poulie, on pousse latéralement en gardant le coude au corps et le poignet ferme, perpendiculaire à la poulie.',
       pourquoi_aw: 'VOA la décrit comme une FINITION plutôt qu’un style : '

@@ -3,7 +3,7 @@
    est servie depuis le cache dès que le réseau manque. Aucune donnée
    d'entraînement ne passe par ici : elle ne quitte jamais le téléphone. */
 
-var CACHE = 'carnet-aw-v1.99.0';
+var CACHE = 'carnet-aw-v2.0.0';
 
 var FICHIERS = [
   './',
@@ -59,14 +59,14 @@ var LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(self.location.hostname);
    compare a l'empreinte ; si ca ne colle pas l'installation echoue, l'ancienne
    version reste entiere, et l'essai recommence a l'ouverture suivante. */
 var EMPREINTES = {/*EMPREINTES*/
-  'index.html': 'sha256-+qQ1Hrfw4xTFv171F3ChOk3PKyz5OpIbtmOMkdMziAY=',
-  'css/app.css': 'sha256-z/vjE/Vd5AT15fB+lUkPb+je8m16NTylqAr4RnsZT18=',
+  'index.html': 'sha256-wIXCgxK/MO4Put85NocUkQECY7SoBXym2cDMOdEs2Co=',
+  'css/app.css': 'sha256-VGNS8iuF6o4wP+eRSTGapbosAYkma7IgdKNIk4jGZ74=',
   'js/store.js': 'sha256-34zqaQyEkfAM5jUvExUP+GDurQGeYZDSQUqnb8VkJ1E=',
-  'js/model.js': 'sha256-d2aA7nRQ0je30vxvYdABijjzM5qM06MyvpbIyhJKq90=',
-  'js/ui.js': 'sha256-D4CE4SPPoB5ASokQ4l/6q+8JAKPn1R7PQoIMYgVpNTw=',
-  'js/gestes.js': 'sha256-ArQwweKIRGOzz6rWzVpL2aLL57TAiBylHASgs+zdHyQ=',
+  'js/model.js': 'sha256-iT72UphdLIYczOqELLKoXscZvMKdf94wQOG6WvH44wk=',
+  'js/ui.js': 'sha256-KVMRS3DF7rkfOL7o84tFaP850Hzw9IiNfVhcwG9Ji+c=',
+  'js/gestes.js': 'sha256-zy5pBAUthp/qQ9LaR1cGzNsyQcFAWUP2y+Eyh/LA0PI=',
   'js/panneau.js': 'sha256-THBkFrPaSu8DMlg/loT7h7EeWIjiQYI98HLQeTIkgVU=',
-  'js/vue-seance.js': 'sha256-8T8afLAso9bWi6FF4552vL1b3jqrOmJMR2krejV3yh4=',
+  'js/vue-seance.js': 'sha256-jUgFnAOkRD2b05mu2gUOF85h5WKPRmACfsitG/Myy0Q=',
   'js/vue-recup.js': 'sha256-ddLW/Piwg2vlVjDSFPmU7AIXDvKwBp/kASWPGNd5BSs=',
   'js/vue-programmes.js': 'sha256-VV0a1L2gIXDdjCEMhBh3KyqIXOj1YTK5uimuk8+R4go=',
   'js/vue-sparring.js': 'sha256-gSSr5gjaOReSczknfFguXGFT46iOtlAZxEWHRufeE6A=',
@@ -75,7 +75,7 @@ var EMPREINTES = {/*EMPREINTES*/
   'js/vue-exercice.js': 'sha256-0YBexIEQStXXnlG9F0Rup/Srg8Bsmk+o62OBPmBAhwc=',
   'js/vue-suivi.js': 'sha256-kME5581mmiXOU1NYq2UHwm9hYgdDTZKchEfx/sKb3IE=',
   'js/vue-reglages.js': 'sha256-MkTozvSIG72sDMaP12+6/fytJttbwIaaUWJF3khKOYs=',
-  'js/app.js': 'sha256-1Xx85B4gvCCqEI8Q4lq5zok6+NBJ6WpSRMb91neCkYw=',
+  'js/app.js': 'sha256-KkP3u2/Akp0bxbKp9XvnRhSYgbc81Y2xBzBGcn8653o=',
   'manifest.webmanifest': 'sha256-pj6b3LkjFECEkBq+2cVGGeYQQIgvp60UMQABKZF0Vvs=',
   'icones/icone.svg': 'sha256-7U1KTSCmFcwOTh3swYL48qVAHKW0ioQMr8YeIHGa+hQ=',
   'icones/icone-192.png': 'sha256-e3Ms5gzUYFBtD9nXgTKcq4DUng0HvPBDyxDsY+yJ6CY=',

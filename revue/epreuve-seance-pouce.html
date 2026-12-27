@@ -43,7 +43,10 @@
   function lancer(A, exos) { var m = A.m, e = A.store.vide(), p = m.programme('Essai'); p.exercices = m.renumeroter(exos); e.programmes = [p];
     A.store.remplacer(e); A.vues.seance.lancer(A.store.etat().programmes[0]); return A.store.etat().seances[0]; }
   function bt(w, t) { return [].filter.call(w.document.querySelectorAll('button'), function (b) { var x = b.textContent.trim(); return x.indexOf(t) === 0 || (b.closest('.popo') && x.indexOf(t) === 1); }).pop(); }
+  /* Depuis la 2.0.0 la série en cours s'ouvre DANS la liste, plus en bas : ce
+     qui se mesurait sur le pavé se mesure sur elle. */
   function pave(w) { return w.document.querySelector('.serie.active'); }
+  function ouvert(w) { var o = w.document.querySelector('.exo.ouvert'); return o ? o.textContent : ''; }
   /* `_valider` : le geste sans la garde du double appui, que le cas 10 mesure. */
   function valider(w) { var p = pave(w); if (p._valider) p._valider(); else p.querySelector('.serie-ok').click(); }
   function champs(w) { return [].map.call(pave(w).querySelectorAll('.serie-saisie'), function (c) { return c.value || c.placeholder; }).join(' × '); }
@@ -73,6 +76,10 @@
     ap = await monter(R); var apres = photo(ap.contentWindow.App.store.etat());
     vrai(avant.seances.length === 80 && avant.seances[0].exercices[0].series[0].chargeReel, '[temoin] le carnet comparé est plein : ' + avant.seances.length + ' séances');
     Object.keys(avant).forEach(function (c) { if (JSON.stringify(avant[c]) !== JSON.stringify(apres[c])) ligne('ko', '    diffère : ' + c); });
+    /* Une version plus récente ajoute des listes VIDES (adversaires, blessures…) :
+       elles seules sont admises, et elles se disent. */
+    var neuves = Object.keys(apres).filter(function (c) { return !(c in avant) && Array.isArray(apres[c]) && !apres[c].length; });
+    if (neuves.length) { ligne('', '    listes neuves, vides : ' + neuves.join(', ')); neuves.forEach(function (c) { delete apres[c]; }); }
     egal(JSON.stringify(apres) === JSON.stringify(avant), true, 'chaque séance, série, douleur, pesée et réglage relu est le même, octet pour octet');
     ap.remove(); await pause(350);
   }
@@ -80,20 +87,20 @@
   await cas('2. La série en cours est sous le pouce, et rien n’est caché', async function (w, A, m) {
     lancer(A, [ex(m, 'Pronation', s3('24', '10')), ex(m, 'Curl', s3('18', '10')), ex(m, 'Rising', s3('30', '12'))]); await pause(150);
     var d = w.document, p = pave(w), r = p && p.getBoundingClientRect(), b = d.querySelector('.onglets').getBoundingClientRect();
-    vrai(p, 'une série est en cours, affichée en bas');
-    vrai(r.bottom <= b.top + 1 && r.top > 844 * .5, 'elle tient dans la moitié basse, au-dessus des onglets');
+    vrai(p, 'une série est en cours, ouverte dans la liste');
+    vrai(r.top > 0 && r.bottom <= b.top + 1, 'elle est entière à l’écran, au-dessus des onglets');
     egal([].filter.call(d.querySelectorAll('.serie'), function (l) { return l.offsetHeight; }).length, 1, 'une seule à la fois');
     egal(d.querySelectorAll('.point').length, 9, 'chaque série a son point en haut');
     valider(w); await pause(120); var ch = d.querySelector('.chrono').getBoundingClientRect(); r = pave(w).getBoundingClientRect();
-    vrai(r.bottom <= ch.top + 1 && ch.bottom <= b.top + 1, 'le repos se glisse entre la saisie et les onglets, sans rien couvrir');
+    vrai(r.bottom <= ch.top + 1 && ch.bottom <= b.top + 1, 'le repos ne couvre pas la saisie');
     w.scrollTo(0, 99999); await pause(80);
-    vrai(bt(w, 'Supprimer cette séance').getBoundingClientRect().bottom <= pave(w).getBoundingClientRect().top, 'en bas de page, le dernier bouton reste accessible');
+    vrai(bt(w, 'Supprimer cette séance').getBoundingClientRect().bottom <= d.querySelector('.chrono').getBoundingClientRect().top, 'en bas de page, le dernier bouton reste accessible');
   });
 
   await cas('3. Valider enchaîne tout seul', async function (w, A, m) {
     var se = lancer(A, [ex(m, 'Pronation', s3('24', '10')), ex(m, 'Curl', s3('18', '10'))]), n = 0; await pause(120);
     w.document.querySelectorAll('.exo-ouvrir')[1].click(); await pause(40);
-    vrai(/Curl/.test(pave(w).textContent), 'toucher un exercice l’ouvre');
+    vrai(/Curl/.test(ouvert(w)), 'toucher un exercice l’ouvre');
     while (pave(w) && n < 20) { valider(w); n++; await pause(20); }
     egal(n, 6, 'six séries, six appuis');
     egal(se.exercices.map(function (x) { return x.series.map(function (s) { return s.chargeReel + '×' + s.repsReel; }).join(' '); }).join(' | '), '24×10 24×10 24×10 | 18×10 18×10 18×10', 'le prévu devient le fait');
@@ -148,9 +155,9 @@
     bt(w, '+ Série').click(); await pause(40); egal(d.querySelectorAll('.exo')[1].querySelectorAll('.point').length + d.querySelectorAll('.exo')[0].querySelectorAll('.point').length, 7, '+ Série ajoute un point');
     vrai(/Lent/.test(d.body.textContent) && bt(w, '+ Ajouter un exercice') && bt(w, 'Terminer la séance'), '[temoin] consigne, ajout et fin sont là');
     d.querySelectorAll('.exo .bt-icone')[1].click(); await pause(60); bt(w, 'Retirer').click(); await pause(60); bt(w, 'Oui, retirer').click(); await pause(80);
-    vrai(pave(w) && /Deux/.test(pave(w).textContent), 'retirer l’exercice en cours passe au suivant');
+    vrai(pave(w) && /Deux/.test(ouvert(w)), 'retirer l’exercice en cours passe au suivant');
     var note = d.querySelector('textarea'); note.focus(); note.dispatchEvent(new w.FocusEvent('focusin', { bubbles: true })); await pause(40);
-    egal(pave(w).offsetHeight, 0, 'écrire une note efface la saisie, pour voir ce qu’on écrit');
+    egal(d.querySelector('.onglets').offsetHeight, 0, 'écrire une note efface les onglets, pour voir ce qu’on écrit');
   });
 
   await cas('8. Lisible partout : 13 px et 4,5:1 au moins', async function (w, A, m) {
@@ -179,8 +186,8 @@
     p.querySelectorAll('.serie-saisie').forEach(function (c) { mini = Math.min(mini, c.getBoundingClientRect().width); });
     vrai(mini >= 60, 'trois colonnes à 320 px : le plus petit champ fait ' + Math.round(mini) + ' px');
     vrai([].every.call(p.querySelectorAll('button'), function (b) { var r = b.getBoundingClientRect(); return b.hidden || r.width >= 43.5 && r.height >= 43.5; }), 'chaque bouton se touche au pouce');
-    var libre = p.getBoundingClientRect().top - w.document.querySelector('.entete').getBoundingClientRect().bottom;
-    vrai(libre >= 110, 'et il reste ' + Math.round(libre) + ' px pour la liste, repos ouvert');
+    var r = p.getBoundingClientRect(), haut = w.document.querySelector('.entete').getBoundingClientRect().bottom, bas = w.document.querySelector('.chrono').getBoundingClientRect().top;
+    vrai(r.top >= haut && r.bottom <= bas, 'et la série ouverte est entière, repos ouvert : ' + Math.round(r.top - haut) + ' px au-dessus, ' + Math.round(bas - r.bottom) + ' dessous');
   }, 320, 640);
 
   await cas('10. Ce que la relecture a trouvé', async function (w, A, m) {
@@ -197,7 +204,7 @@
     var vu = champs(w); pave(w)._valider(); egal(se.exercices[0].series[2].chargeReel + ' × ' + se.exercices[0].series[2].repsReel, vu, 'après un changement de type, le ✓ enregistre ce qui est affiché');
     d.querySelector('.exo-ouvrir').click(); await pause(40); d.querySelector('.exo.ouvert .serie-actions button:last-child').click(); await pause(40);
     vrai(!pave(w).classList.contains('faite') && se.exercices[0].series.length === 4, '+ Série sur un exercice fini ouvre la nouvelle'); pave(w)._valider(); await pause(60);
-    vrai(/Tenue/.test(pave(w).textContent), '[temoin] puis on passe à la tenue');
+    vrai(/Tenue/.test(ouvert(w)), '[temoin] puis on passe à la tenue');
     pave(w).querySelector('.serie-go').click(); await pause(60);
     egal(w.getComputedStyle(d.querySelector('.chrono-moins')).visibility, 'hidden', 'pas de −30 pendant une tenue');
     A.app.aller('journal'); await pause(300); A.app.aller('seance'); await pause(150);

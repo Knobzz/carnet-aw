@@ -15,6 +15,17 @@ qui disparaît, pas la donnée.
 
 ---
 
+## 2.0.0
+
+- **L'exercice en cours montre toutes ses séries**, chacune avec son ✓. Valide-les une
+  par une, dans l'ordre que tu veux ; un second appui annule.
+- **La série en cours s'ouvre à sa place dans la liste**, avec **−**, **+** et le grand
+  bouton. Il reste sous ton pouce d'une série à l'autre. Le pavé du bas disparaît.
+- **Deux bras : gauche et droit côte à côte.** Touche la série du bras que tu veux.
+- **Le press de table est au dictionnaire** : triceps et épaules, avec son explication.
+
+---
+
 ## 1.99.0
 
 - **L'application s'ouvre tout de suite**, même avec un mauvais réseau. Les mises à

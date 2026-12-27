@@ -6,7 +6,7 @@ chaque retape est une occasion de perdre un mot. Les fichiers de revue sont
 DEJA la source relue par MB — on les assemble, on ne les recopie pas.
 
 CE QUE LE FICHIER PORTE :
-  - les 57 explications de mouvement ;
+  - les 58 explications de mouvement ;
   - les 38 gestes, avec leur explication, ranges PAR FICHE ;
   - de quoi dire, pour un nom donne, s'il est un geste.
 
@@ -23,12 +23,13 @@ import io
 import os
 
 SOURCES = [
-    ('revue/explications-base.js', u'les 57 explications de mouvement'),
+    ('revue/explications-base.js', u'les 58 explications de mouvement'),
     ('revue/explications-gestes.js', u'les explications des 14 premiers gestes'),
     ('revue/gestes-ajoutes.js', u'les 11 gestes trouves par la recherche'),
     ('revue/gestes-valides-mb.js', u'les 5 valides par MB, plus le Svend press'),
     ('revue/tractions-regroupees.js', u'les 6 gestes nes de la fusion des tractions'),
     ('revue/geste-developpe-nuque.js', u'le dernier geste du chantier 2'),
+    ('revue/gestes-lifts-larratt.js', u'les deux lifts a la ceinture'),
 ]
 
 morceaux = []
@@ -84,6 +85,12 @@ AGREGATEUR = u"""
   (A.revue && A.revue.gesteDeveloppeNuque || []).forEach(function (g) {
     poser(TR.RENOMMER[g.fiche] || g.fiche, g.nom, g, g.aussi);
   });
+  /* LES DEUX LIFTS A LA CEINTURE, demandes par MB le 10/11. Meme
+     forme que les autres : chacun vise sa fiche par son nom, et ses
+     ecritures le suivent pour qu'il reste cherchable. */
+  (A.revue && A.revue.liftsLarratt || []).forEach(function (g) {
+    poser(TR.RENOMMER[g.fiche] || g.fiche, g.nom, g, g.aussi);
+  });
   var RSS = (A.gestesAjoutes && A.gestesAjoutes.REND_SON_STATUT) || {};
   Object.keys(RSS).forEach(function (id) {
     var p = id.split(' \\u00a7 ');
@@ -125,7 +132,7 @@ entete = u"""/* LES GESTES ET LES EXPLICATIONS — assemble le 2026-10-31.
    Pour le regenerer apres une correction dans revue/ :
      python outils/assembler-gestes.py
 
-   Ce qu'il porte : 57 explications de mouvement, 38 gestes sur 16 fiches.
+   Ce qu'il porte : 58 explications de mouvement, 38 gestes sur 16 fiches.
    Ce qu'il ne porte pas : le dictionnaire lui-meme, qui vit dans model.js
    et y est deja transforme (absorptions, renommage, retraits). */
 
