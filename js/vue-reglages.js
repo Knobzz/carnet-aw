@@ -1020,6 +1020,10 @@
     hote.appendChild(btNotif);
     hote.appendChild(etatNotif);
 
+    var btDisques = h('button', { type: 'button', class: 'bt bt-large', style: 'margin-top:12px', text: 'Mes disques' });
+    btDisques.addEventListener('click', function () { A.vues.exercice.disques(null, '', null); });
+    hote.appendChild(btDisques);
+
     /* ================================================================
        MON POIDS
 

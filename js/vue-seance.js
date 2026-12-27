@@ -23,14 +23,25 @@
      et un import remplace l'etat entier. */
   var ici = null;                     // { exo: id, serie: id }
   var avanceA = 0;                    // quand on est passe seul a la suivante
-  var derniere = null;                // le RPE de la serie qu'on vient de valider
+  var derniere = null;                // { exo, serie } qu'on vient de valider
+
+  /* Par ses identifiants : un menu refait l'ecran pendant le repos. */
+  function ligneDe(id) {
+    var b = id && blocDe(id.exo), r = null;
+    if (b) b.exos.forEach(function (x, a) {
+      x.series.forEach(function (s, i) { if (s.id === id.serie) r = b.listes[a].children[i]; });
+    });
+    return r;
+  }
 
   /* LA TENUE EST FINIE : sa serie se valide, ou qu'on soit dans le carnet. */
   document.addEventListener('tenue-finie', function (e) {
     var b = blocDe(e.detail.exo);
     if (!b) return;
-    b.exo.series.forEach(function (s, i) {
-      if (s.id === e.detail.serie && !s.faite && b.liste.children[i]) b.liste.children[i]._valider();
+    b.exos.forEach(function (x, a) {
+      x.series.forEach(function (s, i) {
+        if (s.id === e.detail.serie && !s.faite && b.listes[a].children[i]) b.listes[a].children[i]._valider();
+      });
     });
   });
   document.addEventListener('chrono-arrete', function () {
@@ -39,25 +50,36 @@
     });
   });
 
+  /* UN BLOC PORTE UN EXERCICE, OU DEUX : le meme mouvement, bras gauche et bras
+     droit (`exos`, dans l'ordre de la seance ; `listes`, leurs lignes). */
   function blocDe(exoId) {
-    return refs && refs.blocs.filter(function (b) { return b.exo.id === exoId; })[0];
+    return refs && refs.blocs.filter(function (b) {
+      return b.exos.some(function (x) { return x.id === exoId; });
+    })[0];
   }
 
-  /* La prochaine serie a faire : d'abord la suite du meme exercice, puis ce
-     qui y manque, puis les exercices suivants en faisant le tour. */
+  /* La prochaine serie a faire : l'AUTRE BRAS au meme rang, puis le rang
+     suivant, puis ce qui manque, puis les exercices suivants en faisant le tour.
+     Commencer par le droit donne droit, gauche, droit, gauche. */
   function prochaine() {
-    var blocs = refs.blocs, depart = 0, rang = -1;
+    var blocs = refs.blocs, depart = 0, rang = -1, bras = 0;
     blocs.forEach(function (b, i) {
-      if (ici && b.exo.id === ici.exo) {
-        depart = i;
-        b.exo.series.forEach(function (s, j) { if (s.id === ici.serie) rang = j; });
-      }
+      b.exos.forEach(function (x, a) {
+        if (!ici || x.id !== ici.exo) return;
+        depart = i; bras = a;
+        x.series.forEach(function (s, j) { if (s.id === ici.serie) rang = j; });
+      });
     });
     for (var k = 0; k < blocs.length; k++) {
-      var b = blocs[(depart + k) % blocs.length], l = b.exo.series, n = l.length;
+      var b = blocs[(depart + k) % blocs.length];
+      var n = b.exos.reduce(function (m, x) { return Math.max(m, x.series.length); }, 0);
+      var ordre = k === 0 && rang >= 0 && b.exos.length === 2 ? [1 - bras, bras] : b.exos.map(function (x, i) { return i; });
       for (var j = 0; j < n; j++) {
-        var s = l[k === 0 ? (rang + 1 + j) % n : j];
-        if (!s.faite) return { exo: b.exo.id, serie: s.id };
+        var r = ((k === 0 && rang > 0 ? rang : 0) + j) % n;
+        for (var a = 0; a < ordre.length; a++) {
+          var s = b.exos[ordre[a]].series[r];
+          if (s && !s.faite) return { exo: b.exos[ordre[a]].id, serie: s.id };
+        }
       }
     }
     return null;
@@ -66,11 +88,15 @@
   function activer(cible, defiler) {
     ici = cible;
     refs.blocs.forEach(function (b) {
-      var ouvert = !!ici && b.exo.id === ici.exo;
-      b.bloc.classList.toggle('ouvert', ouvert);
-      Array.prototype.forEach.call(b.liste.children, function (l, i) {
-        l.classList.toggle('active', ouvert && b.exo.series[i] && b.exo.series[i].id === ici.serie);
+      var ouvert = false;
+      b.exos.forEach(function (x, a) {
+        var la = !!ici && x.id === ici.exo;
+        ouvert = ouvert || la;
+        Array.prototype.forEach.call(b.listes[a].children, function (l, i) {
+          l.classList.toggle('active', la && x.series[i] && x.series[i].id === ici.serie);
+        });
       });
+      b.bloc.classList.toggle('ouvert', ouvert);
       b.maj();
       if (ouvert && defiler && b.bloc.scrollIntoView) b.bloc.scrollIntoView({ block: 'nearest' });
     });
@@ -82,7 +108,9 @@
      encore ? Sinon on passe a la prochaine, jamais a rien par surprise. */
   function revoir() {
     var b = ici && blocDe(ici.exo);
-    var la = b && b.exo.series.some(function (s) { return s.id === ici.serie; });
+    var la = b && b.exos.some(function (x) {
+      return x.id === ici.exo && x.series.some(function (s) { return s.id === ici.serie; });
+    });
     activer(la ? ici : prochaine());
   }
 
@@ -169,7 +197,9 @@
   /* ------------------------------------------------------------------
      une ligne de série
      ------------------------------------------------------------------ */
-  function ligneSerie(exo, serie, listeNoeud) {
+  /* `paire` : [gauche, droit] quand l'exercice se fait bras par bras, sinon null.
+     `base` : ce que ce bras a deja fait de mieux, pour reconnaitre un record. */
+  function ligneSerie(exo, serie, listeNoeud, paire, base) {
     var tc = A.m.typeCharge(exo.typeCharge);
     var cols = A.m.colonnes(exo);
     var ligne = h('div', { class: 'serie' + (serie.faite ? ' faite' : ''),
@@ -243,7 +273,51 @@
         var p = proposer(id);
         champs[id].placeholder = p || '—';
       });
+      if (paire) majBras();
+      if (disques && ici && ici.serie === serie.id) majDisques();
     };
+
+    /* GAUCHE | DROIT, avec ce qui est fait de chaque cote. */
+    var bras = null;
+    function majBras() {
+      Array.prototype.forEach.call(bras.children, function (b, i) {
+        var l = paire[i].series;
+        b.lastChild.textContent = l.filter(function (s) { return s.faite; }).length + ' sur ' + l.length;
+      });
+    }
+    if (paire) {
+      bras = h('div', { class: 'bras', role: 'group', 'aria-label': 'Bras' }, paire.map(function (x) {
+        var b = h('button', { type: 'button', 'aria-pressed': x === exo ? 'true' : 'false' },
+          A.m.nomCote(x.cote), h('small'));
+        b.addEventListener('click', function () {
+          if (x === exo) return;
+          /* Le meme rang de l'autre bras ; s'il est fait, ce qui lui reste. */
+          var i = exo.series.indexOf(serie), l = x.series;
+          var s = l[i] && !l[i].faite ? l[i]
+                : l.filter(function (y) { return !y.faite; })[0] || l[i] || l[l.length - 1];
+          activer({ exo: x.id, serie: s.id });
+        });
+        return b;
+      }));
+    }
+
+    /* LES DISQUES A METTRE, sous la charge. Un appui ouvre les tiens. */
+    var disques = null;
+    function majDisques() {
+      var t = A.m.texteDisques(etat(), exo, champs.charge.value || proposer('charge'));
+      disques.textContent = t;
+      disques.hidden = !t;
+    }
+    if (champs.charge && (exo.typeCharge || 'kg') === 'kg') {
+      disques = h('button', { type: 'button', class: 'pave-disques', hidden: true });
+      disques.addEventListener('click', function () {
+        A.vues.exercice.disques(exo, champs.charge.value || proposer('charge'), function () {
+          majTotaux(); revoir();
+        });
+      });
+    }
+
+    ligne._record = function () { return A.m.recordDeLaSerie(base, exo, serie, seance); };
 
     /* − ET + : corriger sans clavier. Une charge en texte (« rouge ») n'a pas
        de plus ni de moins. */
@@ -305,7 +379,10 @@
     ok.appendChild(A.ui.svg(A.ui.CHEMIN_OK));
     var okTexte = h('span');
     ok.appendChild(okTexte);
-    function majOk() { okTexte.textContent = serie.faite ? 'Validée' : 'Valider'; }
+    function majOk() {
+      okTexte.textContent = serie.faite ? 'Validée'
+        : 'Valider' + (paire ? ', ' + A.m.nomCote(exo.cote).toLowerCase() : '');
+    }
     majOk();
     var videPrevenu = false;
 
@@ -341,7 +418,8 @@
         longFait = true;
         /* PENDANT LE REPOS, l'appui long note la serie qu'on vient de FINIR : le
            pave est deja sur la suivante, qui n'a pas commence. */
-        (!serie.faite && derniere && A.ui.chrono.actif() && !A.ui.chrono.enEffort() ? derniere : ouvrirRpe)();
+        var finie = !serie.faite && A.ui.chrono.actif() && !A.ui.chrono.enEffort() && ligneDe(derniere);
+        (finie ? finie._rpe : ouvrirRpe)();
       }, 550);
     });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) {
@@ -397,17 +475,24 @@
       }
       majTotaux();
       A.store.sauver(true);
+      /* UN RECORD SE DIT TOUT DE SUITE, puis reste en etoile sur son point. */
+      if (serie.faite && ligne._record()) {
+        A.ui.toast('Record' + (A.m.autreBras(exo.cote) ? ', bras ' + A.m.nomCote(exo.cote).toLowerCase() : '')
+          + ' : ' + A.m.texteRecord(exo, A.m.lireRecord(exo, serie)));
+      }
       /* ET ON PASSE A LA SUIVANTE : le pouce ne bouge pas. */
-      if (serie.faite) derniere = ouvrirRpe;
+      if (serie.faite) derniere = { exo: exo.id, serie: serie.id };
       /* …sauf si on en regarde une autre : elle ne doit pas filer sous le doigt. */
       if (serie.faite && ici && ici.serie === serie.id) { avanceA = Date.now(); activer(prochaine(), true); }
     }
     ligne._valider = valider;
+    ligne._rpe = ouvrirRpe;
 
     ligne.appendChild(h('div', { class: 'pave-nom', text: exo.nom
       + (exo.cote ? ', ' + A.m.nomCote(exo.cote).toLowerCase() : '') }));
     ligne.appendChild(num);
     ligne.appendChild(btPrec);
+    if (bras) ligne.appendChild(bras);
     cols.forEach(function (id) {
       var def = A.m.colonne(id), texte = def.mode(tc) === 'text';
       ligne.appendChild(h('div', { class: 'pas' + (texte ? ' texte' : '') },
@@ -416,6 +501,7 @@
           : id === 'duree' ? 'secondes' : def.label(tc).toLowerCase()),
         texte ? null : boutonPas(id, 1)));
     });
+    if (disques) ligne.appendChild(disques);
     ligne._proposer();
 
     /* ---- LE MINUTEUR DE L'EXERCICE (MB, 28/10) ----
@@ -460,16 +546,19 @@
   /* ------------------------------------------------------------------
      un exercice
      ------------------------------------------------------------------ */
-  function blocExercice(exo) {
-    var bloc = h('div', { class: 'exo exo-seance' });
+  function blocExercice(exos) {
+    var exo = exos[0], paire = exos.length === 2 ? A.m.gaucheDAbord(exos) : null;
+    var bloc = h('div', { class: 'exo exo-seance' + (paire ? ' paire' : '') });
     var tc = A.m.typeCharge(exo.typeCharge);
+    /* Relu UNE fois par bloc : l'historique ne bouge pas pendant la seance. */
+    var bases = exos.map(function (x) { return A.m.meilleursParCharge(etat(), x, seance.id); });
 
     var titre = h('h3', { text: exo.nom });
     var jetons = h('span', { class: 'enrobe' });
     function majJetons() {
       A.ui.vider(jetons);
       if (exo.aw) jetons.appendChild(h('span', { class: 'jeton', text: 'AW' }));
-      if (exo.cote) jetons.appendChild(h('span', { class: 'jeton jeton-cote', text: A.m.nomCote(exo.cote) }));
+      if (exo.cote && !paire) jetons.appendChild(h('span', { class: 'jeton jeton-cote', text: A.m.nomCote(exo.cote) }));
     }
     majJetons();
 
@@ -480,19 +569,30 @@
     var points = h('div', { class: 'points' });
     bloc.appendChild(h('div', { class: 'exo-entete' }, ouvrir, points, menu));
     ouvrir.addEventListener('click', function () {
-      var s = exo.series.filter(function (x) { return !x.faite; })[0] || exo.series[0];
-      activer({ exo: exo.id, serie: s.id }, true);
+      var la = null;
+      /* Le premier rang qui manque, le bras de la seance d'abord. */
+      for (var r = 0; !la && r < 99; r++) {
+        exos.forEach(function (x) {
+          if (!la && x.series[r] && !x.series[r].faite) la = { exo: x.id, serie: x.series[r].id };
+        });
+      }
+      activer(la || { exo: exo.id, serie: exo.series[0].id }, true);
     });
 
     /* La consigne est une instruction d'exécution : elle est rendue visible,
        pas reléguée en petit gris sous le titre. */
-    var consigne = h('div', { class: 'consigne', text: exo.consigne || '' });
-    if (!exo.consigne) consigne.style.display = 'none';
+    /* DEUX BRAS PEUVENT AVOIR DEUX CONSIGNES (« léger, coude fragile ») : on
+       montre les deux des qu'elles different. */
+    function differe(lire) { return paire && lire(paire[0]) !== lire(paire[1]); }
+    var ditConsigne = differe(function (x) { return x.consigne || ''; })
+      ? paire.filter(function (x) { return x.consigne; }).map(function (x) { return A.m.nomCote(x.cote) + ' : ' + x.consigne; }).join('\n')
+      : exo.consigne || '';
+    var consigne = h('div', { class: 'consigne', text: ditConsigne });
+    if (!ditConsigne) consigne.style.display = 'none';
     bloc.appendChild(consigne);
 
-    var meta = h('div', { class: 'exo-meta' });
-    function majMeta() {
-      A.ui.vider(meta);
+    function metaDe(exo) {
+      var meta = h('div', { class: 'exo-meta' });
       meta.appendChild(h('span', { text: 'Repos ' + exo.reposSecondes + ' s' }));
       if (exo.prise) meta.appendChild(h('span', { class: 'jeton', text: 'Prise ' + A.m.nomPrise(exo.prise).toLowerCase() }));
       /* UN EXERCICE EN POIDS DU CORPS DIT LE POIDS DE CE JOUR-LA.
@@ -525,140 +625,236 @@
       if ((exo.forces || []).length) {
         meta.appendChild(h('span', { text: exo.forces.map(A.m.nomForce).join(' · ') }));
       }
+      return meta;
     }
-    majMeta();
-    bloc.appendChild(meta);
+    if (differe(function (x) { return metaDe(x).textContent; })) {
+      paire.forEach(function (x) {
+        var m = metaDe(x);
+        m.insertBefore(h('b', { text: A.m.nomCote(x.cote) }), m.firstChild);
+        bloc.appendChild(m);
+      });
+    } else bloc.appendChild(metaDe(exo));
 
     var zone = h('div', { class: 'series' });
-    var liste = h('div');
-    exo.series.forEach(function (s) { liste.appendChild(ligneSerie(exo, s, liste)); });
-    zone.appendChild(liste);
+    var listes = exos.map(function (x, a) {
+      var liste = h('div');
+      x.series.forEach(function (s) { liste.appendChild(ligneSerie(x, s, liste, paire, bases[a])); });
+      zone.appendChild(liste);
+      return liste;
+    });
 
     /* LES POINTS ET LA PHRASE, relus d'un bloc : aucun champ ici, donc rien a
-       perdre a les refaire. */
+       perdre a les refaire. Deux bras : deux rangees. */
     function maj() {
-      dit.textContent = A.m.resumeCiblesExercice(Object.assign({}, exo, { series: exo.series.map(function (s) {
-        return { repsCible: s.repsReel || s.repsCible, chargeCible: s.chargeReel || s.chargeCible,
-                 dureeCible: s.dureeReel || s.dureeCible };
-      }) }));
+      A.ui.vider(dit);
       A.ui.vider(points);
-      exo.series.forEach(function (s, i) {
-        var la = ici && ici.exo === exo.id && ici.serie === s.id;
-        var p = h('button', { type: 'button', class: 'point' + (s.faite ? ' fait' : '') + (la ? ' la' : ''),
-          'aria-label': 'Série ' + (i + 1) + ' de ' + exo.nom + (s.faite ? ', faite : ' + A.m.texteSerie(exo, s) : ', à faire') },
-          h('i'));
-        p.addEventListener('click', function () { activer({ exo: exo.id, serie: s.id }, true); });
-        points.appendChild(p);
-        if (liste.children[i]) liste.children[i]._proposer();
+      (paire || exos).forEach(function (x) {
+        var liste = listes[exos.indexOf(x)];
+        var court = paire ? A.m.courtCote(x.cote) : '';
+        dit.appendChild(h('span', { text: (court ? court + '  ' : '')
+          + A.m.resumeCiblesExercice(Object.assign({}, x, { series: x.series.map(function (s) {
+            return { repsCible: s.repsReel || s.repsCible, chargeCible: s.chargeReel || s.chargeCible,
+                     dureeCible: s.dureeReel || s.dureeCible };
+          }) })) }));
+        var rang = h('div', { class: 'points-bras' }, court ? h('b', { text: court }) : null);
+        x.series.forEach(function (s, i) {
+          var la = ici && ici.exo === x.id && ici.serie === s.id;
+          var l = liste.children[i], rec = l && l._record();
+          var p = h('button', { type: 'button', class: 'point' + (s.faite ? ' fait' : '') + (la ? ' la' : '') + (rec ? ' record' : ''),
+            'aria-label': 'Série ' + (i + 1) + ' de ' + x.nom + (paire ? ', ' + A.m.nomCote(x.cote).toLowerCase() : '')
+              + (s.faite ? ', faite : ' + A.m.texteSerie(x, s) : ', à faire') + (rec ? ', record' : '') },
+            h('i'));
+          p.addEventListener('click', function () { activer({ exo: x.id, serie: s.id }, true); });
+          rang.appendChild(p);
+          if (l) l._proposer();
+        });
+        points.appendChild(rang);
       });
     }
-    refs.blocs.push({ exo: exo, bloc: bloc, liste: liste, maj: maj });
+    var moi = { exos: exos, bloc: bloc, listes: listes, maj: maj };
+    refs.blocs.push(moi);
 
     var btPlus = h('button', { class: 'bt bt-petit bt-fantome', text: '+ Série' });
     btPlus.addEventListener('click', function () {
-      var modele = exo.series[exo.series.length - 1];
-      var s = A.m.serieSeanceVierge(modele ? { type: modele.type,
-                                               repsCible: modele.repsCible,
-                                               chargeCible: modele.chargeCible,
-                                               dureeCible: modele.dureeCible } : {});
-      exo.series.push(s);
-      liste.appendChild(ligneSerie(exo, s, liste));   // UN nœud ajouté
-      renumeroter(exo, liste);
-      rafraichirPrecedents(exo, liste);
+      /* Deux bras : une serie de plus de chaque cote. */
+      var neuves = exos.map(function (x, a) {
+        var modele = x.series[x.series.length - 1];
+        var s = A.m.serieSeanceVierge(modele ? { type: modele.type,
+                                                 repsCible: modele.repsCible,
+                                                 chargeCible: modele.chargeCible,
+                                                 dureeCible: modele.dureeCible } : {});
+        x.series.push(s);
+        listes[a].appendChild(ligneSerie(x, s, listes[a], paire, bases[a]));   // UN nœud ajouté
+        renumeroter(x, listes[a]);
+        rafraichirPrecedents(x, listes[a]);
+        return s;
+      });
       majTotaux();
       /* On vient d'en demander une : c'est elle qu'on veut remplir, pas une
          serie deja faite qu'un + corrigerait par erreur. */
-      var la = exo.series.filter(function (x) { return ici && x.id === ici.serie; })[0];
-      if (!la || la.faite) activer({ exo: exo.id, serie: s.id }, true); else revoir();
+      var la = null;
+      exos.forEach(function (x) { x.series.forEach(function (s) { if (ici && s.id === ici.serie) la = s; }); });
+      if (!la || la.faite) activer({ exo: exo.id, serie: neuves[0].id }, true); else revoir();
       sauver();
     });
 
     var btMoins = h('button', { class: 'bt bt-petit bt-fantome', text: '− Série' });
     btMoins.addEventListener('click', function () {
-      if (exo.series.length <= 1) { A.ui.toast('Un exercice garde au moins une série.'); return; }
-      exo.series.pop();
-      liste.removeChild(liste.lastChild);             // UN nœud retiré
-      renumeroter(exo, liste);
-      rafraichirPrecedents(exo, liste);
-      majTotaux(); revoir(); sauver();
+      function derniere(x) { return x.series[x.series.length - 1]; }
+      function vierge(x) { return !derniere(x).faite && !A.m.serieRemplie(derniere(x)); }
+      function oter(l) {
+        l.forEach(function (x) {
+          var a = exos.indexOf(x);
+          x.series.pop();
+          listes[a].removeChild(listes[a].lastChild);    // UN nœud retiré
+          renumeroter(x, listes[a]);
+          rafraichirPrecedents(x, listes[a]);
+        });
+        majTotaux(); revoir(); sauver();
+      }
+      var l = exos.filter(function (x) { return x.series.length > 1; });
+      if (!l.length) { A.ui.toast('Un exercice garde au moins une série.'); return; }
+      /* CE QUI N'EST PAS FAIT D'ABORD, et un bras a la fois s'il le faut : le
+         gauche a souvent une serie d'avance sur le droit, et elle partait avec. */
+      var n = l.reduce(function (m, x) { return Math.max(m, x.series.length); }, 0);
+      var vides = l.filter(vierge), longues = vides.filter(function (x) { return x.series.length === n; });
+      if (vides.length) { oter(longues.length ? longues : vides); return; }
+      A.ui.feuille('Cette série est déjà notée. La retirer ?', l.map(function (x) {
+        return { nom: (paire ? A.m.nomCote(x.cote) + ', ' : 'Retirer ') + A.m.texteSerie(x, derniere(x)), classe: 'bt-danger',
+                 action: function () { oter([x]); } };
+      }));
     });
 
     zone.appendChild(h('div', { class: 'serie-actions' }, btMoins, btPlus));
     bloc.appendChild(zone);
 
-    renumeroter(exo, liste);
+    exos.forEach(function (x, a) { renumeroter(x, listes[a]); });
 
     menu.addEventListener('click', function () {
-      var i = seance.exercices.indexOf(exo);
+      var i = refs.blocs.indexOf(moi);
+      var jumeau = !paire && A.m.jumeauDe(seance.exercices, exo);
       A.ui.feuille(exo.nom, [
         { nom: 'Voir l’historique', action: function () {
             A.vues.exercice.ouvrir(exo.slug, exo.nom);
           } },
-        { nom: 'Modifier l’exercice', action: function () {
-            A.panneau.editerExercice(exo, {}, function () {
-              titre.textContent = exo.nom;
-              majJetons();
-              consigne.textContent = exo.consigne || '';
-              consigne.style.display = exo.consigne ? '' : 'none';
-              tc = A.m.typeCharge(exo.typeCharge);
-              majMeta();
-              /* Changer les colonnes change les champs de chaque ligne : il
-                 faut les reconstruire. La règle « on ne re-rend pas une liste
-                 qui contient des champs » vise la FRAPPE ; ici l'utilisateur
-                 vient de fermer un panneau, personne n'a le doigt sur un
-                 champ, et le re-rendu est le geste qu'il a demandé. */
-              A.ui.vider(liste);
-              exo.series.forEach(function (s) { liste.appendChild(ligneSerie(exo, s, liste)); });
-              renumeroter(exo, liste);
-              rafraichirPrecedents(exo, liste);
-              majTotaux(); revoir(); sauver();
-            });
-          } },
+        { nom: 'Modifier l’exercice', action: modifier },
+        paire ? { nom: 'Séparer les deux bras', action: function () {
+            A.m.separerBras(exos); sauver(); refaire();
+          } }
+        : jumeau ? { nom: 'Réunir les deux bras', action: function () {
+            A.m.reunirBras(seance.exercices, exo); sauver(); refaire();
+          } }
+        : { nom: 'Faire les deux bras', action: dedoubler },
+        !paire && exo.cote ? { nom: 'Ne plus préciser le bras', action: function () {
+            exo.cote = null; sauver(); refaire();
+          } } : null,
+        (exo.typeCharge || 'kg') === 'kg' && A.m.aColonne(exo, 'charge') ? { nom: 'Disques à mettre', action: function () {
+            var s = exo.series.filter(function (x) { return x.chargeReel || x.chargeCible; })[0];
+            A.vues.exercice.disques(exo, s ? s.chargeReel || s.chargeCible : '', function () { majTotaux(); revoir(); });
+          } } : null,
         { nom: 'Dupliquer dans la séance', action: function () {
             /* L'EXERCICE ENTIER : la liste ecrite a la main oubliait le bras,
                la prise, les muscles et les colonnes — une tenue dupliquee
                pour l'autre bras redevenait charge × reps. */
-            var copie = A.m.exerciceSeanceVierge(exo);
-            seance.exercices.splice(i + 1, 0, copie);
+            var j = seance.exercices.indexOf(exos[exos.length - 1]);
+            exos.forEach(function (x, a) { seance.exercices.splice(j + 1 + a, 0, A.m.exerciceSeanceVierge(x)); });
             A.m.renumeroter(seance.exercices);
-            refs.exos.insertBefore(blocExercice(copie), bloc.nextSibling);
-            ranger(); majTotaux(); revoir(); sauver();
+            sauver(); refaire();
             A.ui.toast('Exercice dupliqué.');
           } },
-        i > 0 ? { nom: 'Monter', action: function () {
-            if (A.ui.deplacer(seance.exercices, i, -1, refs.exos)) {
-              A.m.renumeroter(seance.exercices); ranger(); sauver();
-            }
-          } } : null,
-        i < seance.exercices.length - 1 ? { nom: 'Descendre', action: function () {
-            if (A.ui.deplacer(seance.exercices, i, 1, refs.exos)) {
-              A.m.renumeroter(seance.exercices); ranger(); sauver();
-            }
-          } } : null,
+        i > 0 ? { nom: 'Monter', action: function () { deplacer(i, -1); } } : null,
+        i < refs.blocs.length - 1 ? { nom: 'Descendre', action: function () { deplacer(i, 1); } } : null,
         { nom: 'Retirer de la séance', classe: 'bt-danger', action: function () {
+            function retirer(lesquels) {
+              return function () {
+                seance.exercices = seance.exercices.filter(function (x) { return lesquels.indexOf(x) < 0; });
+                A.m.renumeroter(seance.exercices);
+                sauver(true); refaire();
+              };
+            }
             A.ui.feuille('Retirer « ' + exo.nom + ' » ?', [
-              { nom: 'Oui, retirer', classe: 'bt-danger arme', action: function () {
-                  var j = seance.exercices.indexOf(exo);
-                  if (j >= 0) seance.exercices.splice(j, 1);
-                  A.m.renumeroter(seance.exercices);
-                  if (bloc.parentNode) bloc.parentNode.removeChild(bloc);
-                  ranger(); majTotaux(); revoir(); sauver(true);
-                  if (!seance.exercices.length) monter(hote, seance.id);
-                } }
-            ]);
+              { nom: paire ? 'Retirer les deux bras' : 'Oui, retirer', classe: 'bt-danger arme', action: retirer(exos) }
+            ].concat(paire ? paire.map(function (x) {
+              return { nom: 'Retirer seulement le ' + A.m.nomCote(x.cote).toLowerCase(), classe: 'bt-danger', action: retirer([x]) };
+            }) : []));
           } }
       ]);
     });
 
+    /* UNE FICHE POUR LES DEUX BRAS : ce qu'on y change vaut pour les deux, sauf
+       le bras et les series, qui sont a chacun. */
+    function modifier() {
+      var cote = exo.cote, avant = {};
+      Object.keys(exo).forEach(function (k) { avant[k] = JSON.stringify(exo[k]); });
+      A.panneau.editerExercice(exo, {}, function () {
+        if (paire) {
+          exo.cote = cote;
+          var autre = exos[1], neuf = A.m.exerciceSeanceVierge(exo);
+          Object.keys(neuf).forEach(function (k) {
+            /* SEULEMENT CE QUI A CHANGE : la consigne propre au droit reste. */
+            if (['id', 'ordre', 'cote', 'series'].indexOf(k) < 0 && JSON.stringify(exo[k]) !== avant[k]) autre[k] = neuf[k];
+          });
+          /* Le nom ne retient pas UN bras : le prochain ajout les vaut tous. */
+          var cat = A.m.trouverCatalogue(etat(), exo.slug);
+          if (cat) cat.cote = null;
+        }
+        /* Changer les colonnes change les champs de chaque ligne : on refait
+           l'ecran. Le panneau vient de se fermer, personne ne tape. */
+        sauver(); refaire();
+      });
+    }
+
+    /* UN EXERCICE EN DEVIENT DEUX. Ce qui est deja fait l'a ete avec UN bras :
+       on demande lequel, on ne devine pas. */
+    function dedoubler() {
+      function faire(cote) {
+        var avant = exo.cote;
+        A.m.dedoublerBras(seance.exercices, exo, cote, A.m.exerciceSeanceVierge);
+        sauver(true); refaire();
+        auProgramme(avant, cote);
+      }
+      if (A.m.autreBras(exo.cote) || !exo.series.some(function (s) { return s.faite || s.chargeReel || s.repsReel || s.dureeReel; })) {
+        faire('gauche'); return;
+      }
+      A.ui.feuille('Les séries déjà notées, c’était quel bras ?', [
+        { nom: 'Gauche', action: function () { faire('gauche'); } },
+        { nom: 'Droit', action: function () { faire('droit'); } }
+      ]);
+    }
+
+    /* SANS LE PROGRAMME, il faudrait recommencer chaque semaine — et ses cibles
+       ne sauraient pas de quel bras il s'agit. On demande, une fois. */
+    function auProgramme(avant, cote) {
+      var p = etat().programmes.filter(function (q) { return q.id === seance.programmeId; })[0];
+      var l = p ? p.exercices.filter(function (x) { return A.m.slug(x.nom) === exo.slug; }) : [];
+      if (l.length !== 1 || (l[0].cote || null) !== (avant || null)) return;
+      A.ui.feuille('Les deux bras dans « ' + p.nom + ' » aussi ?', [
+        { nom: 'Oui, à chaque séance', classe: 'bt-primaire', action: function () {
+            A.m.dedoublerBras(p.exercices, l[0], cote, A.m.exerciceProgramme);
+            sauver(true);
+          } },
+        { nom: 'Non, seulement aujourd’hui', action: function () {} }
+      ]);
+    }
+
     return bloc;
   }
 
-  /* Les blocs suivent l'ordre de la SEANCE, et oublient ce qui en est parti :
-     c'est cet ordre que `prochaine` parcourt. */
-  function ranger() {
-    refs.blocs = seance.exercices.map(function (x) {
-      return refs.blocs.filter(function (b) { return b.exo === x; })[0];
-    }).filter(Boolean);
+  /* UN CHANGEMENT DE STRUCTURE REFAIT L'ECRAN : deplacer un exercice peut en
+     reunir deux. Il part toujours d'un menu ou d'un panneau, donc aucun champ
+     n'a le focus ; la serie en cours est retrouvee par ses identifiants. */
+  function refaire() {
+    var y = window.scrollY;
+    monter(hote, seance.id);
+    window.scrollTo(0, y);
+  }
+  function deplacer(i, delta) {
+    var l = refs.blocs.map(function (b) { return b.exos; });
+    var g = l.splice(i, 1)[0];
+    l.splice(i + delta, 0, g);
+    seance.exercices = [].concat.apply([], l);
+    A.m.renumeroter(seance.exercices);
+    sauver(); refaire();
   }
 
   /* ------------------------------------------------------------------
@@ -667,7 +863,7 @@
   function monter(conteneur, seanceId) {
     hote = conteneur;
     A.ui.vider(hote);
-    refs = null; derniere = null;
+    refs = null;
     A.ui.garderEcranAllume(etat().reglages.ecranAllume !== false);
     /* Un repos lance avant une fermeture de l'app doit se retrouver au retour. */
     A.ui.chrono.reprendre();
@@ -708,7 +904,7 @@
         h('strong', { text: 'Séance vide' }),
         'Ajoute le premier exercice ci-dessous. Rien n’est pré-rempli : le carnet apprend tes exercices à mesure.'));
     } else {
-      seance.exercices.forEach(function (ex) { refs.exos.appendChild(blocExercice(ex)); });
+      A.m.groupesBras(seance.exercices).forEach(function (g) { refs.exos.appendChild(blocExercice(g)); });
     }
 
     /* ajout d'un exercice à la volée — sans toucher au programme d'origine */
@@ -719,9 +915,7 @@
         var vraiNeuf = A.m.exerciceSeanceVierge(neuf);
         seance.exercices.push(vraiNeuf);
         A.m.renumeroter(seance.exercices);
-        if (seance.exercices.length === 1) A.ui.vider(refs.exos);
-        refs.exos.appendChild(blocExercice(vraiNeuf));
-        majTotaux(); revoir(); sauver(true);
+        sauver(true); refaire();
       });
     });
     hote.appendChild(btAjout);
@@ -871,6 +1065,9 @@
        au depart (un exercice insere), faux des qu'on en retire un,
        qu'on le remplace ou qu'on le renomme. Un message qui affirme
        une cause fausse envoie chercher au mauvais endroit. */
+    if (ecrit && report.sansBras && report.sansBras.length) {
+      dit += ' Fait bras par bras, programme inchangé : ' + report.sansBras.join(', ') + '.';
+    }
     if (ecrit && report.ignores && report.ignores.length) {
       dit += ' Pas retrouvé(s) dans la séance : ' + report.ignores.join(', ')
            + ' — ces cibles n’ont pas bougé.';
@@ -897,7 +1094,7 @@
     } else {
       hote.appendChild(h('div', { class: 'sous-titre', text: 'Lancer depuis un programme' }));
       actifs.forEach(function (p) {
-        var n = p.exercices.length;
+        var n = A.m.groupesBras(p.exercices).length;
         var ns = p.exercices.reduce(function (t, x) { return t + x.series.length; }, 0);
         var it = h('button', { class: 'item' },
           h('div', { class: 'item-titre' }, h('h3', { text: p.nom })),

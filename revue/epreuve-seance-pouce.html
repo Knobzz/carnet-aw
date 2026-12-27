@@ -178,7 +178,7 @@
     valider(w); await pause(100); var p = pave(w), mini = 999;
     p.querySelectorAll('.serie-saisie').forEach(function (c) { mini = Math.min(mini, c.getBoundingClientRect().width); });
     vrai(mini >= 60, 'trois colonnes à 320 px : le plus petit champ fait ' + Math.round(mini) + ' px');
-    vrai([].every.call(p.querySelectorAll('button'), function (b) { var r = b.getBoundingClientRect(); return r.width >= 43.5 && r.height >= 43.5; }), 'chaque bouton se touche au pouce');
+    vrai([].every.call(p.querySelectorAll('button'), function (b) { var r = b.getBoundingClientRect(); return b.hidden || r.width >= 43.5 && r.height >= 43.5; }), 'chaque bouton se touche au pouce');
     var libre = p.getBoundingClientRect().top - w.document.querySelector('.entete').getBoundingClientRect().bottom;
     vrai(libre >= 110, 'et il reste ' + Math.round(libre) + ' px pour la liste, repos ouvert');
   }, 320, 640);

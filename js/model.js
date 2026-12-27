@@ -163,6 +163,80 @@
     return [];
   }
 
+  /* ---------- les deux bras (1.96.0) ----------
+
+     DEUX EXERCICES, PAS UN CHAMP NEUF. Le gauche et le droit restent deux
+     exercices de la seance, chacun avec son `cote` : l'historique, PRECEDENT,
+     les douleurs et une version anterieure du carnet les lisent deja. C'est
+     l'ECRAN qui les reunit, quand ils se suivent.
+
+     `separe: true` est la seule cle neuve : « Séparer les deux bras » doit
+     tenir au rechargement et dans le programme. Absente partout ailleurs. */
+  function autreBras(c) { return c === 'droit' ? 'gauche' : c === 'gauche' ? 'droit' : null; }
+
+  /* Le meme mouvement, l'autre bras, saisi de la meme facon. */
+  function sontJumeaux(a, b) {
+    return !!a && !!b && a !== b && !!slug(a.nom) && slug(a.nom) === slug(b.nom)
+      && !!autreBras(a.cote) && autreBras(a.cote) === b.cote
+      && (a.typeCharge || 'kg') === (b.typeCharge || 'kg')
+      && colonnes(a).join() === colonnes(b).join();
+  }
+  /* L'autre bras de CET exercice : le sien s'ils sont reunis, sinon le plus
+     proche qui soit libre. Jamais celui d'une autre paire. */
+  function jumeauDe(exos, exo) {
+    var groupes = groupesBras(exos), moi = (exos || []).indexOf(exo);
+    var g = groupes.filter(function (x) { return x.indexOf(exo) >= 0; })[0];
+    if (g && g.length === 2) return g[0] === exo ? g[1] : g[0];
+    return groupes.filter(function (x) { return x.length === 1 && sontJumeaux(exo, x[0]); })
+      .map(function (x) { return x[0]; })
+      .sort(function (a, b) { return Math.abs(exos.indexOf(a) - moi) - Math.abs(exos.indexOf(b) - moi); })[0] || null;
+  }
+  /* [[curl gauche, curl droit], [rowing], …] : l'ordre de la liste est garde. */
+  function groupesBras(exos) {
+    var r = [];
+    for (var i = 0; i < (exos || []).length; i++) {
+      var a = exos[i], b = exos[i + 1];
+      if (sontJumeaux(a, b) && !a.separe && !b.separe) { r.push([a, b]); i += 1; }
+      else r.push([a]);
+    }
+    return r;
+  }
+  function gaucheDAbord(groupe) {
+    return groupe.slice().sort(function (a, b) {
+      return (a.cote === 'droit' ? 1 : 0) - (b.cote === 'droit' ? 1 : 0);
+    });
+  }
+
+  /* UN EXERCICE EN DEVIENT DEUX. `cote` : le bras que porte deja `exo`.
+     L'AUTRE BRAS N'HERITE PAS DE LA CHARGE quand le premier etait deja celui
+     d'un seul bras : proposer 30 kg au gauche parce que le droit les fait
+     serait un chiffre faux, et suivi. */
+  function dedoublerBras(exos, exo, cote, fabrique) {
+    var seul = !!autreBras(exo.cote);
+    exo.cote = seul ? exo.cote : (autreBras(cote) ? cote : 'gauche');
+    delete exo.separe;
+    var c = fabrique(exo);
+    c.cote = autreBras(exo.cote);
+    if (seul) c.series.forEach(function (s) { s.chargeCible = ''; });
+    exos.splice(exos.indexOf(exo) + 1, 0, c);
+    renumeroter(exos);
+    return c;
+  }
+  function separerBras(groupe) { groupe.forEach(function (x) { x.separe = true; }); }
+  function reunirBras(exos, exo) {
+    var j = jumeauDe(exos, exo);
+    if (!j) return false;
+    delete exo.separe; delete j.separe;
+    exos.splice(exos.indexOf(j), 1);
+    exos.splice(exos.indexOf(exo) + 1, 0, j);
+    renumeroter(exos);
+    return true;
+  }
+  /* « Curl pronation, gauche » */
+  function nomAvecBras(x) {
+    return (x.nom || '(sans nom)') + (coteValide(x.cote) ? ', ' + nomCote(x.cote).toLowerCase() : '');
+  }
+
   /* ---------- la prise ----------
 
      LA PRISE SE DEFINIT SUR LE POUCE, pas sur pousser ou serrer. Corrige le
@@ -5175,9 +5249,11 @@
              dureeCible: modele.dureeCible || '' };
   }
 
+  function garderSepare(x, modele) { if (modele.separe) x.separe = true; return x; }
+
   function exerciceProgramme(modele) {
     modele = modele || {};
-    return {
+    return garderSepare({
       id: uid('ep'), ordre: 0,
       nom: modele.nom || '', slug: slug(modele.nom || ''),
       aw: !!modele.aw, typeCharge: modele.typeCharge || 'kg',
@@ -5189,7 +5265,7 @@
       consigne: modele.consigne || '',
       reposSecondes: modele.reposSecondes == null ? 120 : modele.reposSecondes,
       series: (modele.series || []).map(serieProgramme)
-    };
+    }, modele);
   }
 
   function programme(nom) {
@@ -5212,7 +5288,7 @@
   }
 
   function exerciceSeanceDepuisProgramme(ep) {
-    return {
+    return garderSepare({
       id: uid('es'), ordre: ep.ordre,
       nom: ep.nom, slug: ep.slug || slug(ep.nom),
       aw: !!ep.aw, typeCharge: ep.typeCharge || 'kg',
@@ -5224,7 +5300,7 @@
       consigne: ep.consigne || '',
       reposSecondes: ep.reposSecondes == null ? 120 : ep.reposSecondes,
       series: (ep.series || []).map(serieDepuisProgramme)
-    };
+    }, ep);
   }
 
   function serieSeanceVierge(modele) {
@@ -5238,7 +5314,7 @@
 
   function exerciceSeanceVierge(modele) {
     modele = modele || {};
-    return {
+    return garderSepare({
       id: uid('es'), ordre: 0,
       nom: modele.nom || '', slug: slug(modele.nom || ''),
       aw: !!modele.aw, typeCharge: modele.typeCharge || 'kg',
@@ -5251,7 +5327,7 @@
       reposSecondes: modele.reposSecondes == null ? 120 : modele.reposSecondes,
       series: (modele.series && modele.series.length ? modele.series.map(serieSeanceVierge)
                                                      : [serieSeanceVierge()])
-    };
+    }, modele);
   }
 
   function seanceMuscu(prog) {
@@ -5556,7 +5632,7 @@
     p.exercices = renumeroter((seance.exercices || []).map(function (es) {
       return exerciceProgramme({
         nom: es.nom, aw: es.aw, typeCharge: es.typeCharge, colonnes: colonnes(es),
-        cote: es.cote, prise: es.prise, muscles: muscles(es),
+        cote: es.cote, separe: es.separe, prise: es.prise, muscles: muscles(es),
         forces: es.forces, structures: es.structures, outils: es.outils,
         consigne: es.consigne, reposSecondes: es.reposSecondes,
         series: (es.series || []).map(function (ss) {
@@ -5640,7 +5716,7 @@
     } else {
       var mini = Math.min.apply(null, chiffres);
       var maxi = Math.max.apply(null, chiffres);
-      charge = (mini === maxi ? String(mini) : mini + '-' + maxi) + u;
+      charge = (mini === maxi ? fmt2(mini) : fmt2(mini) + '-' + fmt2(maxi)) + u;
     }
     return charge + plus + ' \u00b7 ' + reps + suffixe;
   }
@@ -5700,22 +5776,28 @@
 
      EXERCICE PAR EXERCICE, et pas la seance en bloc : un exercice saute
      mercredi n'a rien de plus recent que lundi, et sa correction doit
-     arriver au programme. */
+     arriver au programme. ET BRAS PAR BRAS : le gauche refait mercredi ne
+     perime pas le droit de lundi. Rend une question : `refait(ep)`. */
   function refaitsDepuis(etat, seance) {
-    var r = {};
+    var r = [];
     (etat.seances || []).forEach(function (s) {
       if (!s || s.id === seance.id || s.programmeId !== seance.programmeId) return;
       var apres = s.date > seance.date
         || (s.date === seance.date && String(s.heure || '') > String(seance.heure || ''));
       if (!apres) return;
-      (s.exercices || []).forEach(function (x) { if (exerciceRempli(x)) r[slug(x.nom || '')] = true; });
+      (s.exercices || []).forEach(function (x) { if (exerciceRempli(x)) r.push(x); });
     });
-    return r;
+    return function (ep) {
+      return r.some(function (x) {
+        return slug(x.nom || '') === slug(ep.nom || '')
+          && !(autreBras(x.cote) && autreBras(x.cote) === ep.cote);
+      });
+    };
   }
 
   function reporterSeanceSurProgramme(etat, seance) {
     var bilan = { possible: false, programme: null, exercices: 0,
-                  series: 0, ignores: [], gardes: [] };
+                  series: 0, ignores: [], gardes: [], sansBras: [] };
     if (!etat || !seance || !seance.programmeId) return bilan;
 
     var prog = (etat.programmes || []).filter(function (p) {
@@ -5729,7 +5811,7 @@
     bilan.programme = prog.nom;
 
     /* LE PROGRAMME MONTRE LA DERNIERE SEANCE, pas la derniere CORRIGEE. */
-    var refaits = refaitsDepuis(etat, seance);
+    var refait = refaitsDepuis(etat, seance);
 
     var exos = seance.exercices || [];
 
@@ -5747,24 +5829,34 @@
        la position que lorsque le nom ne tranche pas — les HOMONYMES, que
        ce carnet a pour de vrai (deux « Curl a la poulie » dans un meme
        programme) : leur rang est alors la seule chose qui les distingue. */
-    function compte(liste) {
+    function compte(liste, cle) {
       var n = {};
       (liste || []).forEach(function (x) {
-        var c = slug(x.nom || '');
+        var c = cle(x);
         n[c] = (n[c] || 0) + 1;
       });
       return n;
     }
-    var nProg = compte(prog.exercices), nSeance = compte(exos);
+    function parNom(x) { return slug(x.nom || ''); }
+    function parBras(x) { return parNom(x) + '|' + (coteValide(x.cote) || ''); }
+    var nProg = compte(prog.exercices, parNom), nSeance = compte(exos, parNom);
+    /* LE BRAS TRANCHE ENTRE DEUX HOMONYMES (1.96.0) : le gauche et le droit
+       portent le meme nom, et le rang les confondait des que l'ordre bougeait
+       — la charge du droit serait allee au gauche. */
+    var bProg = compte(prog.exercices, parBras), bSeance = compte(exos, parBras);
 
     (prog.exercices || []).forEach(function (ep, i) {
-      var c = slug(ep.nom || '');
-      if (refaits[c]) { bilan.gardes.push(ep.nom || '(sans nom)'); return; }
+      var c = parNom(ep), b = parBras(ep);
+      if (refait(ep)) { bilan.gardes.push(nomAvecBras(ep)); return; }
       var es = null;
       if (nProg[c] === 1 && nSeance[c] === 1) {
         /* unique des deux cotes : le nom suffit, l'ordre n'importe pas */
-        es = exos.filter(function (x) { return slug(x.nom || '') === c; })[0];
-      } else if (exos[i] && slug(exos[i].nom || '') === c) {
+        es = exos.filter(function (x) { return parNom(x) === c; })[0];
+        /* Le bras OPPOSE n'est pas lui : le gauche ecrirait sur le droit. */
+        if (autreBras(es.cote) && autreBras(es.cote) === ep.cote) es = null;
+      } else if (bProg[b] === 1 && bSeance[b] === 1) {
+        es = exos.filter(function (x) { return parBras(x) === b; })[0];
+      } else if (exos[i] && parBras(exos[i]) === b) {
         /* homonymes, ou nom absent : le rang, et seulement s'il concorde */
         es = exos[i];
       }
@@ -5773,7 +5865,10 @@
            retrouver dans la seance garde ses cibles — et on le dit, pour
            que « 1 exercice mis a jour » sur un programme qui en compte
            trois ne se lise pas comme « tout est a jour ». */
-        bilan.ignores.push(ep.nom || '(sans nom)');
+        /* FAIT BRAS PAR BRAS, alors que le programme n'en nomme aucun : deux
+           charges pour une case. On n'ecrit rien, et on dit pourquoi. */
+        if (!ep.cote && exos.some(function (x) { return parNom(x) === c && autreBras(x.cote); })) bilan.sansBras.push(ep.nom);
+        else bilan.ignores.push(nomAvecBras(ep));
         return;
       }
       var avant = JSON.stringify(ep.series || []);
@@ -6038,6 +6133,9 @@
       bouts.push((rp || vide) + (court ? '' : ' reps'));
     }
     if (aD) bouts.push(dr ? (texteDuree(secondes(dr)) || dr) : vide);
+    /* UNE TENUE CHARGEE, en court : « 17,5×28 s ». « 17.5 28 s 20 24 s » ne se
+       lisait pas, dans une liste de series. */
+    if (court && aC && aD && !aR) return bouts[0].replace('.', ',') + '×' + bouts[1];
 
     return bouts.join(court ? ' ' : ' · ');
   }
@@ -6797,6 +6895,211 @@
     return sorties;
   }
 
+  /* ---------- LES RECORDS (1.96.0) ----------
+
+     UN RECORD PAR CHARGE ET PAR BRAS. « 24 kg × 10 » et « 20 kg tenus 32 s »
+     se comparent a charge egale ; un seul record pour tout l'exercice ne
+     disait rien d'une tenue.
+
+     CE QUI SE COMPARE : meme bras, meme type de charge, meme nature — des reps
+     avec des reps, des secondes avec des secondes. Une charge qui n'est pas un
+     nombre (une bande) n'a pas de record, et on ne fait pas semblant. */
+  function natureRecord(ex) { return estTenue(ex) ? 'duree' : aColonne(ex, 'reps') ? 'reps' : null; }
+  function memeRecord(a, b) {
+    return natureRecord(a) === natureRecord(b)
+      && (a.typeCharge || 'kg') === (b.typeCharge || 'kg')
+      && aColonne(a, 'charge') === aColonne(b, 'charge');
+  }
+  /* { charge, valeur } ou null. Au poids du corps, un lest vide est zero. */
+  function lireRecord(ex, s) {
+    var n = natureRecord(ex);
+    if (!n || !s || !s.faite) return null;
+    var v = n === 'duree' ? secondes(s.dureeReel) : nombre(s.repsReel), c = 0;
+    if (!v || v <= 0) return null;
+    if (aColonne(ex, 'charge')) {
+      if (ex.typeCharge === 'elastique') return null;
+      c = nombre(s.chargeReel);
+      if (c == null) {
+        if (ex.typeCharge !== 'poids_corps' || String(s.chargeReel || '').trim()) return null;
+        c = 0;
+      }
+    }
+    return { charge: c, valeur: v };
+  }
+  /* Le meilleur de chaque charge, hors la seance donnee : [{ charge, valeur, date }]. */
+  function meilleursParCharge(etat, ex, exclureSeanceId) {
+    var par = {}, cote = coteValide(ex.cote), sl = slug(ex.nom);
+    seancesMuscuTriees(etat).reverse().forEach(function (se) {
+      if (se.id === exclureSeanceId) return;
+      (se.exercices || []).forEach(function (x) {
+        if (x.slug !== sl || coteValide(x.cote) !== cote || !memeRecord(x, ex)) return;
+        (x.series || []).forEach(function (s) {
+          var p = lireRecord(x, s);
+          if (p && (!par[p.charge] || p.valeur > par[p.charge].valeur)) {
+            par[p.charge] = { charge: p.charge, valeur: p.valeur, date: se.date };
+          }
+        });
+      });
+    });
+    return Object.keys(par).map(function (k) { return par[k]; })
+      .sort(function (a, b) { return b.charge - a.charge; });
+  }
+  /* CETTE SERIE EST-ELLE UN RECORD ? 'charge' (jamais aussi lourd), 'valeur'
+     (jamais autant a une charge deja faite, ni plus lourd), ou null.
+
+     LA PREMIERE FOIS N'EN EST PAS UN : tout serait record, donc rien. Et dans
+     la seance, seule la meilleure le reste. */
+  function recordDeLaSerie(base, ex, s, seance) {
+    var p = lireRecord(ex, s);
+    if (!p || !base || !base.length) return null;
+    function battu(l) { return l.some(function (b) { return b.charge >= p.charge && b.valeur >= p.valeur; }); }
+    var quoi = p.charge > base[0].charge ? 'charge'
+      : base.some(function (b) { return b.charge === p.charge; }) && !battu(base) ? 'valeur' : null;
+    if (!quoi) return null;
+    /* TOUTE LA SEANCE, pas ce seul bloc : un exercice duplique pour un second
+       passage annoncait un record deja depasse dix minutes plus tot. */
+    var toutes = [], cote = coteValide(ex.cote);
+    ((seance && seance.exercices) || [ex]).forEach(function (x) {
+      if (slug(x.nom) === slug(ex.nom) && coteValide(x.cote) === cote && memeRecord(x, ex)) {
+        x.series.forEach(function (y) { toutes.push([x, y]); });
+      }
+    });
+    var moi = toutes.map(function (t) { return t[1]; }).indexOf(s);
+    var surpasse = toutes.some(function (t, i) {
+      var q = i === moi ? null : lireRecord(t[0], t[1]);
+      if (!q || q.charge < p.charge || q.valeur < p.valeur) return false;
+      return q.charge > p.charge || q.valeur > p.valeur || i < moi;
+    });
+    return surpasse ? null : quoi;
+  }
+  function texteRecord(ex, p) {
+    var u = typeCharge(ex.typeCharge).unite;
+    var v = natureRecord(ex) === 'duree' ? texteDuree(p.valeur) : p.valeur + ' reps';
+    if (!aColonne(ex, 'charge') || (ex.typeCharge === 'poids_corps' && !p.charge)) return v;
+    return fmt2(p.charge) + (u ? ' ' + u : '') + (natureRecord(ex) === 'duree' ? ' pendant ' + v : ' × ' + p.valeur);
+  }
+  /* 16.25 -> « 16,25 » : `fmt` arrondit au dixieme, et un disque de 1,25 existe. */
+  function fmt2(n) { return String(Math.round(n * 100) / 100).replace('.', ','); }
+
+  /* Les tableaux de la fiche : une ligne par charge, une colonne par bras. UN
+     TABLEAU PAR NATURE — le meme mouvement fait un jour en reps et un autre en
+     tenue en a deux —, le plus recent d'abord. */
+  function tableauxRecords(etat, exoSlug) {
+    var modeles = [];
+    seancesMuscuTriees(etat).forEach(function (se) {
+      (se.exercices || []).forEach(function (x) {
+        if (x.slug !== exoSlug || !(x.series || []).some(function (s) { return lireRecord(x, s); })) return;
+        var m = modeles.filter(function (y) { return memeRecord(y.modele, x); })[0];
+        if (!m) modeles.push(m = { modele: x, cotes: [] });
+        var c = coteValide(x.cote);
+        if (m.cotes.indexOf(c) < 0) m.cotes.push(c);
+      });
+    });
+    return modeles.map(function (m) { return tableauRecords(etat, m.modele, m.cotes); });
+  }
+  function tableauRecords(etat, modele, cotes) {
+    var ordre = ['gauche', 'droit', 'deux', null];
+    cotes.sort(function (a, b) { return ordre.indexOf(a) - ordre.indexOf(b); });
+    var lignes = {};
+    cotes.forEach(function (c) {
+      meilleursParCharge(etat, Object.assign({}, modele, { cote: c })).forEach(function (b) {
+        (lignes[b.charge] = lignes[b.charge] || { charge: b.charge, par: {} }).par[c || ''] = b;
+      });
+    });
+    return { modele: modele, nature: natureRecord(modele), cotes: cotes,
+             lignes: Object.keys(lignes).map(function (k) { return lignes[k]; })
+                           .sort(function (a, b) { return b.charge - a.charge; }) };
+  }
+  /* LA COURBE : par bras, un point par seance. `charge` null : la plus lourde du
+     jour ; sinon le meilleur du jour A CETTE CHARGE. */
+  function courbeRecord(etat, tableau, charge) {
+    return tableau.cotes.map(function (c) {
+      var points = [];
+      seancesMuscuTriees(etat).reverse().forEach(function (se) {
+        var v = null;
+        (se.exercices || []).forEach(function (x) {
+          if (x.slug !== tableau.modele.slug || coteValide(x.cote) !== c || !memeRecord(x, tableau.modele)) return;
+          (x.series || []).forEach(function (s) {
+            var p = lireRecord(x, s);
+            if (!p || (charge != null && p.charge !== charge)) return;
+            var w = charge == null ? p.charge : p.valeur;
+            if (v == null || w > v) v = w;
+          });
+        });
+        if (v != null) points.push({ date: se.date, valeur: v });
+      });
+      return { cote: c, points: points };
+    });
+  }
+
+  /* ---------- LES DISQUES (1.96.0) ----------
+
+     LE MOINS DE DISQUES QUI TOMBE JUSTE. Prendre toujours le plus gros donnait
+     16,75 pour 17. On compte en vingtiemes de kilo : 1,25 et 0,25 tombent
+     dessus. Quand rien ne tombe juste, le plus proche EN DESSOUS, et on le dit. */
+  var DISQUES_CONNUS = [25, 20, 15, 10, 5, 2.5, 2, 1.25, 1, 0.5, 0.25];
+  var DISQUES_DEFAUT = [20, 10, 5, 2.5, 1.25, 1, 0.5];
+  function disquesValides(l) {
+    if (!Array.isArray(l)) return null;
+    var r = l.map(Number).filter(function (n, i, t) {
+      return isFinite(n) && n >= 0.05 && n <= 100 && Math.abs(n * 20 - Math.round(n * 20)) < 1e-6 && t.indexOf(n) === i;
+    }).sort(function (a, b) { return b - a; });
+    return r;
+  }
+  function mesDisques(etat) {
+    return disquesValides(etat && etat.reglages && etat.reglages.disques) || DISQUES_DEFAUT.slice();
+  }
+  function composerDisques(kg, liste) {
+    var n = Math.floor(kg * 20 + 1e-6);
+    if (!(n >= 0) || n > 20000) return null;
+    var nb = [0], par = [0], l = liste.map(function (p) { return Math.round(p * 20); });
+    for (var i = 1; i <= n; i++) {
+      nb[i] = Infinity;
+      for (var k = 0; k < l.length; k++) {
+        if (i >= l[k] && nb[i - l[k]] + 1 < nb[i]) { nb[i] = nb[i - l[k]] + 1; par[i] = l[k]; }
+      }
+    }
+    var t = n;
+    while (t > 0 && nb[t] === Infinity) t -= 1;
+    var r = [];
+    for (var j = t; j > 0; j -= par[j]) r.push(par[j] / 20);
+    return { disques: r.sort(function (a, b) { return b - a; }), total: t / 20,
+             exact: Math.abs(t / 20 - kg) < 1e-6 };
+  }
+  /* LE MONTAGE SE RETIENT AVEC LE NOM, au catalogue, comme les muscles : une
+     barre pese le meme poids chaque semaine. Sans rien de note : une barre se
+     charge des deux cotes, et un haltere ou une machine n'a pas de disques. */
+  function montageDisques(etat, exo) {
+    var c = trouverCatalogue(etat, slug(exo.nom)), m = (c && c.montage) || {};
+    var mots = ' ' + slug([exo.nom].concat(exo.outils || []).join(' ')) + ' ';
+    var barre = / (barre|barbell)s? /.test(mots) && !/ barre fixe | (a|sur|barres) (la )?barres? paralleles? /.test(mots);
+    return {
+      cache: m.cache != null ? !!m.cache : / (haltere|halteres|dumbbell|kettlebell|machine)s? /.test(mots),
+      support: nombre(m.support),
+      deux: m.deux != null ? !!m.deux : barre
+    };
+  }
+  /* La ligne sous la charge, ou '' quand il n'y a rien a dire. */
+  function texteDisques(etat, exo, charge) {
+    var kg = nombre(charge);
+    if ((exo.typeCharge || 'kg') !== 'kg' || !aColonne(exo, 'charge') || !kg || kg <= 0) return '';
+    var m = montageDisques(etat, exo);
+    if (m.cache) return '';
+    if (m.deux && m.support == null) return 'Disques : combien pèse ta barre ?';
+    var reste = kg - (m.support || 0);
+    if (reste < 0) return 'Plus léger que ' + (m.deux ? 'la barre' : 'le support') + ' (' + fmt2(m.support) + ' kg)';
+    var liste = mesDisques(etat);
+    if (!liste.length) return 'Disques : choisis les tiens';
+    var c = composerDisques(m.deux ? reste / 2 : reste, liste);
+    if (!c) return '';
+    var dit = c.disques.length ? c.disques.map(fmt2).join(' + ') : 'aucun';
+    if (!c.exact) {
+      return 'Au plus près, ' + fmt2((m.support || 0) + c.total * (m.deux ? 2 : 1)) + ' kg : ' + dit
+           + (m.deux && c.disques.length ? ' par côté' : '');
+    }
+    return (m.deux ? 'Par côté : ' : 'Disques : ') + dit;
+  }
+
   /* Exercices connus par l'historique, le plus recemment pratique d'abord. */
   function exercicesPratiques(etat) {
     var par = {}, ordre = [];
@@ -6806,10 +7109,10 @@
         if (!(ex.series || []).some(function (s) { return s.faite; })) return;
         if (!par[ex.slug]) {
           par[ex.slug] = { slug: ex.slug, nom: ex.nom, aw: ex.aw, typeCharge: ex.typeCharge,
-                           derniere: se.date, seances: 0 };
+                           derniere: se.date, seances: 0, vue: null };
           ordre.push(ex.slug);
         }
-        par[ex.slug].seances += 1;
+        if (par[ex.slug].vue !== se.id) { par[ex.slug].vue = se.id; par[ex.slug].seances += 1; }
       });
     });
     return ordre.map(function (s) { return par[s]; });
@@ -7641,6 +7944,13 @@
     musclesParMouvement: musclesParMouvement, chargeEpicondyle: chargeEpicondyle,
     chargeParArticulation: chargeParArticulation,
     coteValide: coteValide, nomCote: nomCote, courtCote: courtCote,
+    autreBras: autreBras, jumeauDe: jumeauDe, groupesBras: groupesBras, gaucheDAbord: gaucheDAbord,
+    dedoublerBras: dedoublerBras, separerBras: separerBras, reunirBras: reunirBras,
+    meilleursParCharge: meilleursParCharge, recordDeLaSerie: recordDeLaSerie,
+    serieRemplie: serieRemplie, lireRecord: lireRecord, texteRecord: texteRecord, tableauxRecords: tableauxRecords,
+    courbeRecord: courbeRecord, fmt2: fmt2,
+    DISQUES_CONNUS: DISQUES_CONNUS, disquesValides: disquesValides, mesDisques: mesDisques,
+    composerDisques: composerDisques, montageDisques: montageDisques, texteDisques: texteDisques,
     cotesCouverts: cotesCouverts,
     COLONNES: COLONNES, COLONNES_DEFAUT: COLONNES_DEFAUT,
     uid: uid, slug: slug, nombre: nombre, fmt: fmt,

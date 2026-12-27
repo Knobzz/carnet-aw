@@ -958,7 +958,11 @@ travaillée est la plus vive, le rouge foncé actuel se perd sur le noir.
 1. **LIVRÉE le 27/12 (1.95.0)** : habillage « Net » sombre, séance au pouce, corps
    en tête de Suivi. Épreuve : `revue/epreuve-seance-pouce.html`. **Reste à voir
    sur un vrai téléphone** : ce que fait l'écran quand le clavier s'ouvre.
-2. À faire : vue deux bras, records (dont les tenues), calcul des disques.
+2. **FAITE le 27/12 (1.96.0)** : deux bras, records (dont les tenues), disques.
+   Deux bras = DEUX exercices de même nom, `cote` gauche et droit, réunis par
+   l'écran quand ils se suivent ; `separe: true` les laisse à part. Le bras ne se
+   choisit que par le menu ⋯ : il a quitté la fiche exercice le 31/10.
+   Épreuve : `revue/epreuve-deux-bras.html`.
 3. À faire : sparring tour par tour, adversaires, « où ça lâche ».
 4. À faire : douleurs sans séance, test de force, compétition.
 

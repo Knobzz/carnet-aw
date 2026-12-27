@@ -199,6 +199,20 @@
                   sauver(true);
                 });
               } },
+            { nom: A.m.groupesBras(prog.exercices).some(function (g) { return g.length === 2 && g.indexOf(ep) >= 0; })
+                ? 'Séparer les deux bras'
+                : A.m.jumeauDe(prog.exercices, ep) ? 'Réunir les deux bras' : 'Faire les deux bras',
+              action: function () {
+                var g = A.m.groupesBras(prog.exercices).filter(function (x) { return x.indexOf(ep) >= 0; })[0];
+                if (g.length === 2) A.m.separerBras(g);
+                else if (!A.m.reunirBras(prog.exercices, ep)) {
+                  A.m.dedoublerBras(prog.exercices, ep, 'gauche', A.m.exerciceProgramme);
+                }
+                sauver(true); refaireListe();
+              } },
+            ep.cote && !A.m.jumeauDe(prog.exercices, ep) ? { nom: 'Ne plus préciser le bras', action: function () {
+                ep.cote = null; sauver(true); refaireListe();
+              } } : null,
             { nom: 'Dupliquer l’exercice', action: function () {
                 var copie = A.m.exerciceProgramme(ep);
                 prog.exercices.splice(i + 1, 0, copie);
@@ -231,8 +245,12 @@
         return bloc;
       }
 
-      prog.exercices.forEach(function (ep) { listeExos.appendChild(blocExo(ep)); });
-      majVide();
+      function refaireListe() {
+        A.ui.vider(listeExos);
+        prog.exercices.forEach(function (ep) { listeExos.appendChild(blocExo(ep)); });
+        majVide();
+      }
+      refaireListe();
 
       var btAjout = h('button', { class: 'bt bt-large', text: '+ Ajouter un exercice' });
       btAjout.addEventListener('click', function () {
@@ -290,7 +308,7 @@
     var archives = e.programmes.filter(function (p) { return p.archive; });
 
     function carte(p) {
-      var nExos = p.exercices.length;
+      var groupes = A.m.groupesBras(p.exercices), nExos = groupes.length;
       var nSeries = p.exercices.reduce(function (t, x) { return t + x.series.length; }, 0);
       var it = h('div', { class: 'item' + (p.archive ? ' archive' : '') });
 
@@ -305,7 +323,8 @@
 
       if (nExos) {
         var lignes = h('div', { class: 'item-lignes' });
-        p.exercices.slice(0, 4).forEach(function (ep) {
+        groupes.slice(0, 4).forEach(function (g) {
+          var ep = g[0], deux = g.length === 2;
           /* LE RESUME VIENT DU MODELE depuis le 18/11 : il lisait ici les
              seuls `repsCible`, ce qui rendait les charges invisibles et
              affichait « ?/?/? » sur un exercice en duree. L'ecriture — la
@@ -313,8 +332,10 @@
              simulation, parce qu'elle est la seule a montrer les charges
              SANS amputer le nom : `revue/simulation-charges-programme.html`. */
           lignes.appendChild(h('div', { class: 'item-ligne' },
-            h('b', { text: ep.nom }),
-            h('span', { text: A.m.resumeCiblesExercice(ep) })));
+            h('b', { text: ep.nom + (!deux && ep.cote ? ' ' + A.m.courtCote(ep.cote) : '') }),
+            h('span', { class: deux ? 'deux-bras' : '' }, A.m.gaucheDAbord(g).map(function (x) {
+              return h('span', { text: (deux ? A.m.courtCote(x.cote) + '  ' : '') + A.m.resumeCiblesExercice(x) });
+            }))));
         });
         if (nExos > 4) lignes.appendChild(h('div', { class: 'item-ligne' },
           h('b', { text: '+ ' + (nExos - 4) + ' autre(s)' })));

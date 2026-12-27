@@ -15,6 +15,22 @@ qui disparaît, pas la donnée.
 
 ---
 
+## 1.96.0
+
+**Bras gauche et bras droit, chacun son suivi.**
+
+- **Les deux bras d'un exercice sur une seule ligne.** Menu ⋯, « Faire les deux
+  bras ». Gauche, droit, gauche, droit : la saisie passe de l'un à l'autre, avec
+  la charge et le « Précédent » de chacun.
+- **Tes records**, dans l'historique d'un exercice : le meilleur à chaque charge,
+  par bras, avec la courbe. **Les tenues en ont un aussi.**
+- **Un record battu en séance s'annonce**, et une étoile reste sur la série.
+- **Les disques à mettre**, sous la charge. Un appui pour choisir les tiens, ou
+  donner le poids de la barre.
+- « − Série » demande avant de retirer une série déjà notée.
+
+---
+
 ## 1.95.0
 
 **Le carnet change de visage.** Même suivi, mêmes données : chaque séance, série,

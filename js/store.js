@@ -173,6 +173,10 @@
          refuse la FRAPPE, pas le gabarit, comme pour le poids. */
       var t = +brut.reglages.taille;
       d.reglages.taille = (isFinite(t) && t >= 50 && t <= 250) ? t : null;
+      /* MES DISQUES (1.96.0). Absente tant qu'on n'y touche pas : le modele
+         connait la liste courante. */
+      var dq = A.m && A.m.disquesValides ? A.m.disquesValides(brut.reglages.disques) : null;
+      if (dq) d.reglages.disques = dq;
     }
     if (typeof brut.seanceEnCoursId === 'string') d.seanceEnCoursId = brut.seanceEnCoursId;
     /* LA REVISION TRAVERSE `normaliser`, ET C'EST VITAL.
