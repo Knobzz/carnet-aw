@@ -2179,6 +2179,19 @@
     }));
   }
 
-  A.panneau = { ouvrir: ouvrirPanneau, editerExercice: editerExercice, garderQuelBras: garderQuelBras,
+  /* L'AUTRE BRAS AVAIT LE SIEN — sa consigne, son repos : on demande avant de le
+     remplacer. `propres` vient de `copierChangements`. */
+  function demanderAutreBras(propres, autre, copier) {
+    if (!propres.length) return;
+    var noms = { consigne: 'consigne', reposSecondes: 'repos', outils: 'équipement', reglages: 'réglage', muscles: 'muscles',
+                 structures: 'structures', forces: 'mouvements', prise: 'prise', aw: 'marque AW' };
+    var bras = A.m.nomCote(autre.cote).toLowerCase();
+    A.ui.feuille('Le ' + bras + ' avait déjà autre chose (' + propres.map(function (k) { return noms[k] || k; }).join(', ') + '). Mettre pareil aux deux bras ?', [
+      { nom: 'Non, le ' + bras + ' garde le sien', classe: 'bt-primaire', action: function () {} },
+      { nom: 'Oui, pareil aux deux', action: copier }
+    ]);
+  }
+
+  A.panneau = { ouvrir: ouvrirPanneau, demanderAutreBras: demanderAutreBras, editerExercice: editerExercice, garderQuelBras: garderQuelBras,
                 choisirOutils: choisirOutils, voirPlanche: voirPlanche };
 })(window.App || (window.App = {}));

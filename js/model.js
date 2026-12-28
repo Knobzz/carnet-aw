@@ -232,11 +232,32 @@
     return garde;
   }
   /* Ce qu'une fiche vient de changer sur un bras, reporte sur l'autre — et SEULEMENT
-     ca : la consigne propre a chacun reste. `avant` : chaque cle, en JSON. */
-  function copierChangements(avant, de, vers, fabrique) {
-    var neuf = fabrique(de);
+     ca. `avant` : chaque cle, en JSON.
+
+     CE QUI DIFFERAIT DEJA NE S'ECRASE PAS : « Coude fragile », note au droit seul,
+     disparaissait des qu'on ecrivait une consigne au gauche. Rend ces cles-la ;
+     `force` les copie, une fois la question posee. */
+  function copierChangements(avant, de, vers, fabrique, force) {
+    var neuf = fabrique(de), propres = [];
+    function rien(j) { return j === undefined || ['null', '""', '[]', '{}'].indexOf(j) >= 0 ? '' : j; }
     Object.keys(neuf).forEach(function (k) {
-      if (['id', 'ordre', 'cote', 'series'].indexOf(k) < 0 && JSON.stringify(de[k]) !== avant[k]) vers[k] = neuf[k];
+      if (['id', 'ordre', 'cote', 'series', 'separe'].indexOf(k) >= 0 || JSON.stringify(de[k]) === avant[k]) return;
+      /* Le nom, la charge et les colonnes font la paire : jamais differents. */
+      if (!force && ['nom', 'slug', 'typeCharge', 'colonnes'].indexOf(k) < 0
+          && rien(JSON.stringify(vers[k])) !== rien(avant[k])) { propres.push(k); return; }
+      vers[k] = neuf[k];
+    });
+    return propres;
+  }
+  /* DEUX BRAS REUNIS LE RESTENT quand la liste bouge autour d'eux. Un bras seul,
+     pose juste au-dessus d'une paire, lui prenait le sien. */
+  function garderPaires(exos, groupesAvant) {
+    groupesAvant.forEach(function (g) {
+      if (g.length !== 2 || exos.indexOf(g[0]) < 0 || exos.indexOf(g[1]) < 0) return;
+      groupesBras(exos).forEach(function (n) {
+        if (n.length !== 2 || (n.indexOf(g[0]) >= 0) === (n.indexOf(g[1]) >= 0)) return;
+        n.forEach(function (x) { if (g.indexOf(x) < 0) x.separe = true; });
+      });
     });
   }
   function photoExercice(exo) {
@@ -8520,7 +8541,7 @@
     usagesExercice: usagesExercice, renommerExercice: renommerExercice,
     autreBras: autreBras, jumeauDe: jumeauDe, groupesBras: groupesBras, gaucheDAbord: gaucheDAbord,
     dedoublerBras: dedoublerBras, fusionnerBras: fusionnerBras, faitParBras: faitParBras, serieNotee: serieNotee,
-    copierChangements: copierChangements, photoExercice: photoExercice,
+    garderPaires: garderPaires, copierChangements: copierChangements, photoExercice: photoExercice,
     separerBras: separerBras, reunirBras: reunirBras,
     meilleursParCharge: meilleursParCharge, recordDeLaSerie: recordDeLaSerie,
     serieRemplie: serieRemplie, lireRecord: lireRecord, texteRecord: texteRecord, tableauxRecords: tableauxRecords,

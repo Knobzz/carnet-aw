@@ -52,53 +52,67 @@
         if (prog.exercices.length && y) listeExos.removeChild(vide);
       }
 
-      /* --- une ligne de série planifiée --- */
-      function lignePlan(ep, sp, listeNoeud) {
-        var tc = A.m.typeCharge(ep.typeCharge);
-        var ligne = h('div', { class: 'plan-ligne' });
+      /* UN EXERCICE = UN BLOC, meme bras par bras. MB, 28/12 : « j'aurai aime que
+         tout soit sur le meme et unique exo […] via programme, ca double ».
+         Le modele garde deux exercices, un par bras (voir « les deux bras » dans
+         model.js) : c'est l'ECRAN qui les reunit, comme en seance.
+
+         `eps` : [l'exercice], ou [gauche, droit]. */
+
+      /* --- une ligne de série planifiée : le même rang, un bras ou les deux --- */
+      function lignePlan(eps, i, refaireSeries) {
+        var ep = eps[0], deux = eps.length === 2, tc = A.m.typeCharge(ep.typeCharge), cols = A.m.colonnes(ep);
+        var ligne = h('div', { class: 'plan-ligne' + (deux ? ' plan-deux' : ''), 'data-cols': String(cols.length) });
+        var ici = eps.filter(function (x) { return x.series[i]; });
 
         var num = h('button', { type: 'button', class: 'serie-num' });
         num.addEventListener('click', function () {
-          A.ui.feuille('Type de série', A.m.ORDRE_TYPES.map(function (t) {
+          A.ui.feuille('Type de série' + (ici.length === 2 ? ', les deux bras' : ''), A.m.ORDRE_TYPES.map(function (t) {
             return { lettre: A.m.TYPES_SERIE[t].lettre || '#', nom: A.m.TYPES_SERIE[t].nom,
-                     action: function () { sp.type = t; renumPlan(ep, listeNoeud); sauver(); } };
+                     action: function () { ici.forEach(function (x) { x.series[i].type = t; }); refaireSeries(); sauver(); } };
           }));
         });
+        ligne.appendChild(num);
+        /* Un type propre a UN bras (« à l'échec » au droit) se dit a cote de lui :
+           le numero, commun, ne peut pas le porter. */
+        var differe = ici.length === 2 && ici[0].series[i].type !== ici[1].series[i].type;
 
-        var cols = A.m.colonnes(ep);
-        ligne.dataset.cols = String(cols.length);
-        var champs = {};
-        cols.forEach(function (id) {
-          var def = A.m.colonne(id);
-          champs[id] = h('input', { class: 'serie-saisie', type: 'text', inputmode: def.mode(tc),
-                                    value: sp[def.cible] || '', placeholder: def.label(tc),
-                                    'aria-label': def.label(tc) + ' cible' });
-          champs[id].addEventListener('input', function () {
-            sp[def.cible] = champs[id].value;
-            sauver();
+        eps.forEach(function (x) {
+          var sp = x.series[i];
+          var ou = deux ? h('div', { class: 'plan-bras', 'data-cols': String(cols.length) },
+            h('b', { text: A.m.courtCote(x.cote) + (differe && sp.type !== 'normale' ? ' ' + A.m.TYPES_SERIE[sp.type].lettre : ''),
+                     title: A.m.nomCote(x.cote) + (differe ? ', ' + A.m.TYPES_SERIE[sp.type].nom.toLowerCase() : '') })) : ligne;
+          if (deux && sp) ligne.appendChild(ou);
+          if (sp) cols.forEach(function (id) {
+            var def = A.m.colonne(id);
+            var champ = h('input', { class: 'serie-saisie', type: 'text', inputmode: def.mode(tc),
+                                     value: sp[def.cible] || '', placeholder: def.label(tc),
+                                     'aria-label': def.label(tc) + ' cible' + (deux ? ', série ' + (i + 1) + ', ' + A.m.nomCote(x.cote).toLowerCase() : '') });
+            champ.addEventListener('input', function () {
+              sp[def.cible] = champ.value;
+              sauver();
+            });
+            ou.appendChild(champ);
           });
         });
 
         var sup = h('button', { class: 'bt-icone', text: '✕', 'aria-label': 'Retirer cette série' });
         sup.addEventListener('click', function () {
-          if (ep.series.length <= 1) { A.ui.toast('Un exercice garde au moins une série.'); return; }
-          var i = ep.series.indexOf(sp);
-          ep.series.splice(i, 1);
-          listeNoeud.removeChild(ligne);
-          renumPlan(ep, listeNoeud);
+          var l = ici.filter(function (x) { return x.series.length > 1; });
+          if (!l.length) { A.ui.toast('Un exercice garde au moins une série.'); return; }
+          l.forEach(function (x) { x.series.splice(i, 1); });
+          if (l.length < ici.length) A.ui.toast('Retirée au ' + A.m.nomCote(l[0].cote).toLowerCase() + ' seulement : l’autre bras garde au moins une série.');
+          refaireSeries();
           sauver();
         });
-
-        ligne.appendChild(num);
-        cols.forEach(function (id) { ligne.appendChild(champs[id]); });
         ligne.appendChild(sup);
         return ligne;
       }
 
-      function renumPlan(ep, listeNoeud) {
+      function renumPlan(eps, listeNoeud) {
         var n = 0;
         Array.prototype.forEach.call(listeNoeud.children, function (ligne, i) {
-          var s = ep.series[i];
+          var s = eps[0].series[i] || (eps[1] && eps[1].series[i]);
           if (!s) return;
           var bt = ligne.querySelector('.serie-num');
           if (s.type === 'normale') { n += 1; bt.textContent = String(n); }
@@ -109,32 +123,31 @@
       }
 
       /* --- un exercice du programme --- */
-      function blocExo(ep) {
+      function blocExo(groupe) {
+        var eps = groupe.length === 2 ? A.m.gaucheDAbord(groupe) : groupe, ep = eps[0], deux = eps.length === 2;
         var bloc = h('div', { class: 'exo' });
         var tc = A.m.typeCharge(ep.typeCharge);
 
         var titre = h('h3', { text: ep.nom });
         var jetons = h('span', { class: 'enrobe' });
-        function majJetons() {
-          A.ui.vider(jetons);
-          if (ep.aw) jetons.appendChild(h('span', { class: 'jeton', text: 'AW' }));
-          if (tc.id !== 'kg') jetons.appendChild(h('span', { class: 'jeton jeton-neutre', text: tc.nom }));
-        }
-        majJetons();
+        if (ep.aw) jetons.appendChild(h('span', { class: 'jeton', text: 'AW' }));
+        if (tc.id !== 'kg') jetons.appendChild(h('span', { class: 'jeton jeton-neutre', text: tc.nom }));
 
         var menu = h('button', { class: 'bt-icone', text: '⋯', 'aria-label': 'Options de ' + ep.nom });
         bloc.appendChild(h('div', { class: 'exo-entete' },
           h('div', {}, h('div', { class: 'exo-titre' }, titre, jetons)), menu));
 
-        var consigne = h('div', { class: 'consigne', text: ep.consigne || '' });
-        if (!ep.consigne) consigne.style.display = 'none';
-        bloc.appendChild(consigne);
+        /* Deux bras peuvent avoir deux consignes ou deux repos : on montre les deux
+           des qu'ils different, sinon une seule fois. */
+        function pareil(lire) { return !deux || lire(eps[0]) === lire(eps[1]); }
+        var dit = pareil(function (x) { return x.consigne || ''; }) ? ep.consigne || ''
+          : eps.filter(function (x) { return x.consigne; }).map(function (x) { return A.m.nomCote(x.cote) + ' : ' + x.consigne; }).join('\n');
+        if (dit) bloc.appendChild(h('div', { class: 'consigne', text: dit }));
 
-        var meta = h('div', { class: 'exo-meta' });
-        function majMeta() {
-          A.ui.vider(meta);
+        function metaDe(ep) {
+          var meta = h('div', { class: 'exo-meta' });
           meta.appendChild(h('span', { text: 'Repos ' + ep.reposSecondes + ' s' }));
-          if (ep.cote) meta.appendChild(h('span', { class: 'jeton jeton-cote', text: A.m.nomCote(ep.cote) }));
+          if (ep.cote && !deux) meta.appendChild(h('span', { class: 'jeton jeton-cote', text: A.m.nomCote(ep.cote) }));
           if (ep.prise) meta.appendChild(h('span', { class: 'jeton', text: 'Prise ' + A.m.nomPrise(ep.prise).toLowerCase() }));
           (ep.outils || []).forEach(function (o) {
             meta.appendChild(h('span', { class: 'jeton jeton-outil', text: A.m.outilDit(ep, o) }));
@@ -143,46 +156,64 @@
             meta.appendChild(h('span', { text: ep.structures.map(A.m.nomStructure).join(' · ') }));
           }
           if ((ep.forces || []).length) meta.appendChild(h('span', { text: ep.forces.map(A.m.nomForce).join(' · ') }));
+          return meta;
         }
-        majMeta();
-        bloc.appendChild(meta);
+        if (pareil(function (x) { return metaDe(x).textContent; })) bloc.appendChild(metaDe(ep));
+        else eps.forEach(function (x) {
+          var m = metaDe(x);
+          m.insertBefore(h('b', { text: A.m.nomCote(x.cote) }), m.firstChild);
+          bloc.appendChild(m);
+        });
 
         var zone = h('div', { class: 'series' });
-        var enteteSeries = h('div', { class: 'plan-entete' });
-        function majEntete() {
-          A.ui.vider(enteteSeries);
-          var cols = A.m.colonnes(ep);
-          enteteSeries.dataset.cols = String(cols.length);
-          enteteSeries.appendChild(h('span', { text: 'Série' }));
-          cols.forEach(function (id) {
-            enteteSeries.appendChild(h('span', { text: A.m.colonne(id).label(tc) + ' cible' }));
-          });
-          enteteSeries.appendChild(h('span'));
-        }
-        majEntete();
+        var enteteSeries = h('div', { class: 'plan-entete' + (deux ? ' plan-deux' : ''), 'data-cols': String(A.m.colonnes(ep).length) });
+        enteteSeries.appendChild(h('span', { text: 'Série' }));
+        var ouCols = deux ? enteteSeries.appendChild(h('div', { class: 'plan-bras', 'data-cols': String(A.m.colonnes(ep).length) }, h('b'))) : enteteSeries;
+        A.m.colonnes(ep).forEach(function (id) {
+          ouCols.appendChild(h('span', { text: A.m.colonne(id).label(tc) + ' cible' }));
+        });
+        enteteSeries.appendChild(h('span'));
         zone.appendChild(enteteSeries);
 
         var listeSeries = h('div');
-        ep.series.forEach(function (sp) { listeSeries.appendChild(lignePlan(ep, sp, listeSeries)); });
+        function refaireSeries() {
+          A.ui.vider(listeSeries);
+          var n = eps.reduce(function (m, x) { return Math.max(m, x.series.length); }, 0);
+          for (var i = 0; i < n; i++) listeSeries.appendChild(lignePlan(eps, i, refaireSeries));
+          renumPlan(eps, listeSeries);
+        }
+        refaireSeries();
         zone.appendChild(listeSeries);
-        renumPlan(ep, listeSeries);
 
         var plus = h('button', { class: 'bt bt-petit bt-fantome', text: '+ Série' });
         plus.addEventListener('click', function () {
-          var d = ep.series[ep.series.length - 1];
-          var sp = A.m.serieProgramme(d ? { type: d.type, repsCible: d.repsCible,
-                                            chargeCible: d.chargeCible,
-                                            dureeCible: d.dureeCible } : {});
-          ep.series.push(sp);
-          listeSeries.appendChild(lignePlan(ep, sp, listeSeries));
-          renumPlan(ep, listeSeries);
+          eps.forEach(function (x) {
+            var d = x.series[x.series.length - 1];
+            x.series.push(A.m.serieProgramme(d ? { type: d.type, repsCible: d.repsCible,
+                                                   chargeCible: d.chargeCible,
+                                                   dureeCible: d.dureeCible } : {}));
+          });
+          refaireSeries();
           sauver();
         });
         zone.appendChild(h('div', { class: 'serie-actions' }, plus));
         bloc.appendChild(zone);
 
         menu.addEventListener('click', function () {
-          var i = prog.exercices.indexOf(ep);
+          var groupes = A.m.groupesBras(prog.exercices), i = 0;
+          groupes.forEach(function (g, k) { if (g.indexOf(ep) >= 0) i = k; });
+          /* Les deux bras se deplacent ensemble : separes par un autre exercice,
+             ils en redeviendraient deux. */
+          function deplacer(delta) {
+            return function () {
+              var g = groupes.splice(i, 1)[0];
+              groupes.splice(i + delta, 0, g);
+              var l = [].concat.apply([], groupes);
+              prog.exercices.splice.apply(prog.exercices, [0, prog.exercices.length].concat(l));
+              A.m.garderPaires(prog.exercices, groupes);
+              A.m.renumeroter(prog.exercices); refaireListe(); sauver(true);
+            };
+          }
           A.ui.feuille(ep.nom, [
             { nom: 'Modifier l’exercice', action: function () {
                 /* TOUTE LA LISTE : renommer peut changer aussi l'autre bras. Le
@@ -197,7 +228,17 @@
                     if (cat) cat.cote = null;
                     sauver(true); refaireListe();
                   }
-                  if (!voulu || voulu === fait) { fini(); return; }
+                  /* Une seule fiche pour les deux bras : ce qui vient d'y changer vaut
+                     pour les deux. Rappele apres un renommage, c'est deja fait. */
+                  var autre = g[0] === ep ? g[1] : g[0], propres = [];
+                  if (voulu && g.length === 2) propres = A.m.copierChangements(avant, ep, autre, A.m.exerciceProgramme);
+                  if (!voulu || voulu === fait) {
+                    fini();
+                    A.panneau.demanderAutreBras(propres, autre, function () {
+                      A.m.copierChangements(avant, ep, autre, A.m.exerciceProgramme, true); fini();
+                    });
+                    return;
+                  }
                   if (voulu === 'bras') {
                     if (separe && prog.exercices.indexOf(separe) >= 0) A.m.copierChangements(avant, ep, separe, A.m.exerciceProgramme);
                     if (!A.m.reunirBras(prog.exercices, ep)) A.m.dedoublerBras(prog.exercices, ep, 'gauche', A.m.exerciceProgramme);
@@ -227,30 +268,31 @@
                 ep.cote = null; sauver(true); refaireListe();
               } } : null,
             { nom: 'Dupliquer l’exercice', action: function () {
-                var copie = A.m.exerciceProgramme(ep);
-                prog.exercices.splice(i + 1, 0, copie);
+                var j = Math.max.apply(null, eps.map(function (x) { return prog.exercices.indexOf(x); }));
+                groupe.forEach(function (x, k) { prog.exercices.splice(j + 1 + k, 0, A.m.exerciceProgramme(x)); });
                 A.m.renumeroter(prog.exercices);
-                listeExos.insertBefore(blocExo(copie), bloc.nextSibling);
+                refaireListe();
                 sauver(true);
                 A.ui.toast('Exercice dupliqué.');
               } },
-            i > 0 ? { nom: 'Monter', action: function () {
-                if (A.ui.deplacer(prog.exercices, i, -1, listeExos)) { A.m.renumeroter(prog.exercices); sauver(true); }
-              } } : null,
-            i < prog.exercices.length - 1 ? { nom: 'Descendre', action: function () {
-                if (A.ui.deplacer(prog.exercices, i, 1, listeExos)) { A.m.renumeroter(prog.exercices); sauver(true); }
-              } } : null,
+            i > 0 ? { nom: 'Monter', action: deplacer(-1) } : null,
+            i < groupes.length - 1 ? { nom: 'Descendre', action: deplacer(1) } : null,
             { nom: 'Supprimer l’exercice', classe: 'bt-danger', action: function () {
+                function oter(l) {
+                  return function () {
+                    var avantG = A.m.groupesBras(prog.exercices);
+                    l.forEach(function (x) { var j = prog.exercices.indexOf(x); if (j >= 0) prog.exercices.splice(j, 1); });
+                    A.m.garderPaires(prog.exercices, avantG);
+                    A.m.renumeroter(prog.exercices);
+                    refaireListe();
+                    sauver(true);
+                  };
+                }
                 A.ui.feuille('Supprimer « ' + ep.nom + ' » du programme ?', [
-                  { nom: 'Oui, supprimer', classe: 'bt-danger arme', action: function () {
-                      var j = prog.exercices.indexOf(ep);
-                      if (j >= 0) prog.exercices.splice(j, 1);
-                      A.m.renumeroter(prog.exercices);
-                      listeExos.removeChild(bloc);
-                      majVide();
-                      sauver(true);
-                    } }
-                ]);
+                  { nom: deux ? 'Oui, les deux bras' : 'Oui, supprimer', classe: 'bt-danger arme', action: oter(eps) }
+                ].concat(deux ? eps.map(function (x) {
+                  return { nom: 'Seulement le ' + A.m.nomCote(x.cote).toLowerCase(), classe: 'bt-danger', action: oter([x]) };
+                }) : []));
               } }
           ]);
         });
@@ -259,9 +301,14 @@
       }
 
       function refaireListe() {
+        /* La fiche garde sa place : videe puis refaite, elle remonterait. */
+        var p = listeExos, y = 0;
+        while (p && !p.scrollTop) p = p.parentElement;
+        if (p) y = p.scrollTop;
         A.ui.vider(listeExos);
-        prog.exercices.forEach(function (ep) { listeExos.appendChild(blocExo(ep)); });
+        A.m.groupesBras(prog.exercices).forEach(function (g) { listeExos.appendChild(blocExo(g)); });
         majVide();
+        if (p) p.scrollTop = y;
       }
       refaireListe();
 

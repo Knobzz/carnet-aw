@@ -1323,6 +1323,16 @@ body:has(.serie.active):not(:has(.panneau)) .toast {
 .plan-entete span { text-align: center; }
 .plan-entete span:first-child { text-align: left; padding-left: 2px; }
 .plan-ligne { padding: 2px 4px; }
+/* DEUX BRAS : un seul numero et un seul ✕ par serie, gauche au-dessus de droit. */
+.plan-entete.plan-deux, .plan-ligne.plan-deux { grid-template-columns: 2.3rem minmax(0, 1fr) var(--tap); }
+.plan-ligne.plan-deux { border-top: 1px solid var(--trait); padding: 5px 4px; }
+.plan-ligne.plan-deux > .serie-num { grid-column: 1; grid-row: 1 / span 2; }
+.plan-ligne.plan-deux > .plan-bras { grid-column: 2; }
+.plan-ligne.plan-deux > .bt-icone { grid-column: 3; grid-row: 1 / span 2; }
+.plan-bras { display: grid; grid-template-columns: minmax(1rem, auto) repeat(2, minmax(0, 1fr)); gap: 5px; align-items: center; }
+.plan-bras[data-cols="1"] { grid-template-columns: minmax(1rem, auto) minmax(0, 1fr); }
+.plan-bras[data-cols="3"] { grid-template-columns: minmax(1rem, auto) repeat(3, minmax(0, 1fr)); }
+.plan-bras > b { color: var(--texte-2); font-size: .92rem; white-space: nowrap; }
 
 .sous-titre {
   font-size: 1.05rem;

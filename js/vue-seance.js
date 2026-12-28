@@ -832,7 +832,9 @@
         { nom: 'Retirer de la séance', classe: 'bt-danger', action: function () {
             function retirer(lesquels) {
               return function () {
+                var avantG = A.m.groupesBras(seance.exercices);
                 seance.exercices = seance.exercices.filter(function (x) { return lesquels.indexOf(x) < 0; });
+                A.m.garderPaires(seance.exercices, avantG);
                 A.m.renumeroter(seance.exercices);
                 sauver(true); refaire();
               };
@@ -860,9 +862,10 @@
         /* RAPPELE APRES UN RENOMMAGE, sans reponse : tout est deja fait. Refaire
            la suite rendait « gauche » un exercice qu'on venait de reunir. */
         if (!voulu) { sauver(); refaire(); return; }
+        var propres = [];
         if (paire) {
           exo.cote = cote;
-          A.m.copierChangements(avant, exo, exos[1], A.m.exerciceSeanceVierge);
+          propres = A.m.copierChangements(avant, exo, exos[1], A.m.exerciceSeanceVierge);
         }
         /* Le nom ne retient pas UN bras : le prochain ajout les vaut tous. */
         var cat = paire || voulu === 'bras' ? A.m.trouverCatalogue(etat(), exo.slug) : null;
@@ -870,7 +873,12 @@
         /* Changer les colonnes change les champs de chaque ligne : on refait
            l'ecran. Le panneau vient de se fermer, personne ne tape. */
         sauver(); refaire();
-        if (voulu === fait) return;
+        if (voulu === fait) {
+          A.panneau.demanderAutreBras(propres, exos[1], function () {
+            A.m.copierChangements(avant, exo, exos[1], A.m.exerciceSeanceVierge, true); sauver(true); refaire();
+          });
+          return;
+        }
         if (voulu !== 'bras') { aDeuxMains(); return; }
         if (autreSepare && seance.exercices.indexOf(autreSepare) >= 0) A.m.copierChangements(avant, exo, autreSepare, A.m.exerciceSeanceVierge);
         if (A.m.reunirBras(seance.exercices, exo)) { sauver(); refaire(); } else dedoubler();
@@ -955,6 +963,7 @@
     var g = l.splice(i, 1)[0];
     l.splice(i + delta, 0, g);
     seance.exercices = [].concat.apply([], l);
+    A.m.garderPaires(seance.exercices, l);
     A.m.renumeroter(seance.exercices);
     sauver(); refaire();
   }

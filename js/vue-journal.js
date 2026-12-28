@@ -65,7 +65,10 @@
       }
 
       c.appendChild(h('div', { class: 'sous-titre', text: 'Exercices' }));
-      (se.exercices || []).forEach(function (ex) {
+      /* UN SEUL EXERCICE, deux bras dedans : comme en seance et au programme. */
+      A.m.groupesBras(se.exercices || []).forEach(function (groupe) {
+        var exs = groupe.length === 2 ? A.m.gaucheDAbord(groupe) : groupe, ex = exs[0], deux = exs.length === 2;
+        function pareil(lire) { return !deux || lire(exs[0]) === lire(exs[1]); }
         var bloc = h('div', { class: 'exo' });
         var btHisto = h('button', { class: 'bt-icone', text: '↗',
                                     'aria-label': 'Historique de ' + ex.nom, title: 'Historique' });
@@ -75,7 +78,9 @@
             h('h3', { text: ex.nom }),
             ex.aw ? h('span', { class: 'jeton', text: 'AW' }) : null)),
           btHisto));
-        if (ex.consigne) bloc.appendChild(h('div', { class: 'consigne', text: ex.consigne }));
+        var dit = pareil(function (x) { return x.consigne || ''; }) ? ex.consigne || ''
+          : exs.filter(function (x) { return x.consigne; }).map(function (x) { return A.m.nomCote(x.cote) + ' : ' + x.consigne; }).join('\n');
+        if (dit) bloc.appendChild(h('div', { class: 'consigne', text: dit }));
         /* LA RANGÉE META SE BÂTIT D'ABORD, ET NE S'AFFICHE QUE SI ELLE A
            QUELQUE CHOSE À DIRE.
 
@@ -83,8 +88,9 @@
            STRUCTURE — donc un exercice qui portait seulement un côté ou une
            prise n'en montrait aucun. Trouvé en cliquant dans le bac à sable
            le 29/10, pas par un contrôle. */
+        function metaDe(ex) {
         var m2 = h('div', { class: 'exo-meta' });
-        if (ex.cote) m2.appendChild(h('span', { class: 'jeton jeton-cote', text: A.m.nomCote(ex.cote) }));
+        if (ex.cote && !deux) m2.appendChild(h('span', { class: 'jeton jeton-cote', text: A.m.nomCote(ex.cote) }));
         if (ex.prise) m2.appendChild(h('span', { class: 'jeton', text: 'Prise ' + A.m.nomPrise(ex.prise).toLowerCase() }));
         /* LE POIDS DU CORPS DE CE JOUR-LÀ — et le Journal est l'endroit où
            ça compte le plus, puisque c'est là qu'on relit une séance
@@ -101,19 +107,33 @@
         if ((ex.structures || []).length) {
           m2.appendChild(h('span', { text: ex.structures.map(A.m.nomStructure).join(' · ') }));
         }
-        if (m2.children.length) bloc.appendChild(m2);
+        return m2;
+        }
+        if (pareil(function (x) { return metaDe(x).textContent; })) {
+          var m1 = metaDe(ex);
+          if (m1.children.length) bloc.appendChild(m1);
+        } else exs.forEach(function (x) {
+          var mx = metaDe(x);
+          mx.insertBefore(h('b', { text: A.m.nomCote(x.cote) }), mx.firstChild);
+          bloc.appendChild(mx);
+        });
 
         var lignes = h('div', { class: 'item-lignes', style: 'padding:0 12px 10px' });
-        var n = 0;
-        (ex.series || []).forEach(function (s) {
-          var etiq;
+        var n = 0, rangs = exs.reduce(function (m, x) { return Math.max(m, (x.series || []).length); }, 0);
+        function valeur(x, s) { return A.m.texteSerie(x, s) + (s.rpe != null ? '  RPE ' + s.rpe : ''); }
+        for (var i = 0; i < rangs; i++) {
+          var s = (exs[0].series || [])[i] || (exs[1].series || [])[i], etiq;
+          var la = exs.filter(function (x) { return (x.series || [])[i]; });
+          var differe = la.length === 2 && la[0].series[i].type !== la[1].series[i].type;
           if (s.type === 'normale') { n += 1; etiq = String(n); }
           else etiq = A.m.TYPES_SERIE[s.type].lettre;
-          var val = A.m.texteSerie(ex, s) + (s.rpe != null ? '  RPE ' + s.rpe : '');
           lignes.appendChild(h('div', { class: 'item-ligne' },
-            h('b', { text: etiq + '. ' + (s.faite ? '' : '(non validée) ') }),
-            h('span', { text: val })));
-        });
+            h('b', { text: etiq + '. ' + (deux || s.faite ? '' : '(non validée) ') }),
+            deux ? h('span', { class: 'deux-bras' }, la.map(function (x) {
+              var y = x.series[i];
+              return h('span', { text: A.m.courtCote(x.cote) + (differe && y.type !== 'normale' ? ' ' + A.m.TYPES_SERIE[y.type].lettre : '') + '  ' + valeur(x, y) + (y.faite ? '' : ' (non validée)') });
+            })) : h('span', { text: valeur(ex, s) })));
+        }
         bloc.appendChild(lignes);
         c.appendChild(bloc);
       });
@@ -188,17 +208,24 @@
     it.appendChild(h('div', { class: 'item-resume', text: resume.join(' · ') }));
 
     var lignes = h('div', { class: 'item-lignes' });
-    (se.exercices || []).slice(0, 4).forEach(function (ex) {
-      var faites = (ex.series || []).filter(function (s) { return s.faite; });
-      var txt = faites.length
-        ? faites.map(function (s) { return A.m.texteSerie(ex, s, true); }).join('  ')
-        : 'non validé';
+    var groupes = A.m.groupesBras(se.exercices || []);
+    groupes.slice(0, 4).forEach(function (g) {
+      var deux = g.length === 2;
+      function fait(ex) {
+        var faites = (ex.series || []).filter(function (s) { return s.faite; });
+        return faites.length
+          ? faites.map(function (s) { return A.m.texteSerie(ex, s, true); }).join('  ')
+          : 'non validé';
+      }
       lignes.appendChild(h('div', { class: 'item-ligne' },
-        h('b', { text: ex.nom }), h('span', { text: txt })));
+        h('b', { text: g[0].nom }),
+        deux ? h('span', { class: 'deux-bras' }, A.m.gaucheDAbord(g).map(function (x) {
+          return h('span', { text: A.m.courtCote(x.cote) + '  ' + fait(x) });
+        })) : h('span', { text: fait(g[0]) })));
     });
-    if ((se.exercices || []).length > 4) {
+    if (groupes.length > 4) {
       lignes.appendChild(h('div', { class: 'item-ligne' },
-        h('b', { text: '+ ' + (se.exercices.length - 4) + ' autre(s)' })));
+        h('b', { text: '+ ' + (groupes.length - 4) + ' autre(s)' })));
     }
     if ((se.exercices || []).length) it.appendChild(lignes);
 

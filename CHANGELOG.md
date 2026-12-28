@@ -15,6 +15,15 @@ qui disparaît, pas la donnée.
 
 ---
 
+## 2.1.1
+
+- **Bras gauche + bras droit : un seul exercice à l'écran**, dans l'éditeur de programme
+  et dans le Journal, comme en séance. Chaque série montre G et D l'un sous l'autre.
+- Monter, descendre, dupliquer ou supprimer agit sur les deux bras à la fois.
+- Tes programmes et tes séances ne sont pas modifiés : seul l'affichage change.
+
+---
+
 ## 2.1.0
 
 - **« Comment tu le fais »**, dans la fiche de chaque exercice : **à deux mains**, ou
