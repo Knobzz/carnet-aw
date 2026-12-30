@@ -136,7 +136,7 @@
       });
 
       corpsL.appendChild(h('div', { class: 'item-resume', style: 'margin-top:10px',
-        text: 'D dégressive · E à l’échec · @ le RPE noté.' }));
+        text: 'Dg dégressive · E à l’échec · @ le RPE noté.' }));
       liste.appendChild(corpsL);
       c.appendChild(liste);
     }, [
@@ -268,7 +268,8 @@
         }
         c.appendChild(A.ui.groupe('Pour cet exercice', h('div', { class: 'enrobe' },
           puce('Montrer les disques', !m.cache, 'cache', true),
-          puce('Des deux côtés de la barre', m.deux, 'deux'))));
+          puce('Des deux côtés de la barre', m.deux, 'deux')),
+          'Ils s’affichent tout seuls quand l’équipement choisi est une barre.'));
         var support = h('input', { class: 'champ', type: 'text', inputmode: 'decimal', placeholder: '20',
                                    value: m.support == null ? '' : A.m.fmt2(m.support) });
         support.addEventListener('input', function () { poser('support', support.value.trim()); });

@@ -7,7 +7,7 @@
      qui le portaient deviennent normales à la lecture — voir migrer(). */
   var TYPES_SERIE = {
     normale:    { lettre: '',  nom: 'Normale' },
-    degressive: { lettre: 'D', nom: 'Dégressive' },
+    degressive: { lettre: 'Dg', nom: 'Dégressive' },   /* « D » est deja le bras droit */
     echec:      { lettre: 'E', nom: "À l'échec" }
   };
   var ORDRE_TYPES = ['normale', 'degressive', 'echec'];
@@ -6158,6 +6158,7 @@
     bilan.programme = prog.nom;
 
     /* LE PROGRAMME MONTRE LA DERNIERE SEANCE, pas la derniere CORRIGEE. */
+    var changes = [];
     var refait = refaitsDepuis(etat, seance);
 
     var exos = seance.exercices || [];
@@ -6241,7 +6242,10 @@
         }).join(';');
       }
       if (cibles(JSON.parse(avant)) !== cibles(ep.series)) {
-        bilan.exercices += 1;
+        /* DEUX BRAS, UN EXERCICE : une paire annoncait « 2 exercices mis a jour ». */
+        var paire = groupesBras(prog.exercices).filter(function (g) { return g.indexOf(ep) >= 0; })[0] || [ep];
+        if (!paire.some(function (y) { return changes.indexOf(y) >= 0; })) bilan.exercices += 1;
+        changes.push(ep);
         bilan.series += ep.series.length;
       }
     });
@@ -6560,18 +6564,22 @@
      glisser TOUTE la colonne d'un cran des qu'une serie d'un autre type etait
      inseree, et
      affichait des valeurs fausses mais plausibles — donc suivies. */
+  /* UNE SERIE « A L'ECHEC » EST UNE SERIE DE TRAVAIL, menee au bout. Rangee a part,
+     la dire « echec » vidait PRECEDENT et ramenait la charge en arriere — MB, 30/12 :
+     « Oui garde la charge ». Une degressive, elle, a bien ses charges a elle. */
+  function familleType(t) { return t === 'echec' ? 'normale' : t; }
   function rangParType(series, index) {
     var s = series[index];
     if (!s) return -1;
     var n = 0;
-    for (var i = 0; i < index; i++) if (series[i].type === s.type) n += 1;
+    for (var i = 0; i < index; i++) if (familleType(series[i].type) === familleType(s.type)) n += 1;
     return n;
   }
 
   function serieAuRangParType(series, type, rang) {
     var n = 0;
     for (var i = 0; i < series.length; i++) {
-      if (series[i].type !== type) continue;
+      if (familleType(series[i].type) !== familleType(type)) continue;
       if (n === rang) return series[i];
       n += 1;
     }
@@ -6638,8 +6646,11 @@
     if (champ === 'charge') {
       for (var i = index - 1; i >= 0; i--) {
         var p = exo.series[i];
-        if (p.type !== s.type || !lu(p, 'chargeReel')) continue;
-        if (lu(p, 'chargeCible') !== cible) break;
+        if (familleType(p.type) !== familleType(s.type) || !lu(p, 'chargeReel')) continue;
+        if (lu(p, 'chargeCible') !== cible) {
+          if (p.type !== s.type) continue;   // un echec prevu plus lourd ne coupe pas la suite
+          break;
+        }
         if (cible || !dernier(prec) || dernier(avant && avant(i)) === dernier(prec)) return lu(p, 'chargeReel');
         break;
       }
@@ -7656,16 +7667,40 @@
              exact: Math.abs(t / 20 - kg) < 1e-6 };
   }
   /* LE MONTAGE SE RETIENT AVEC LE NOM, au catalogue, comme les muscles : une
-     barre pese le meme poids chaque semaine. Sans rien de note : une barre se
-     charge des deux cotes, et un haltere ou une machine n'a pas de disques. */
+     barre pese le meme poids chaque semaine.
+
+     LES DISQUES VONT AVEC UNE BARRE — MB, 30/12 : « si je ne choisis pas machines,
+     il part du principe que j'ai des disques […] il faudrait l'option disque quand
+     on selectionne specifiquement Barre, Barre guidee par exemple ». Avant, tout
+     exercice en kilos les montrait, sauf haltere, kettlebell et machine.
+
+     L'EQUIPEMENT CHOISI DECIDE ; le nom ne parle que s'il n'y en a pas (« Curl
+     barre EZ », tape a la main). Et ce que l'utilisateur a regle lui-meme passe
+     avant tout : la puce « Montrer les disques », ou un poids de support note —
+     c'est le cas d'une tige de charge, qui a des disques sans etre une barre. */
+  function sorteDeCharge(texte) {
+    var mots = ' ' + slug(texte) + ' ';
+    if (/ (poulie|cable)s? /.test(mots)) return 'poulie';
+    if (/ (haltere|dumbbell|kettlebell|machine)s? /.test(mots)) return 'sans';
+    if (/ (elastique|disque)s? | barres? fixes? | barres? paralleles? | (tenue|suspension) a la barre | tractions? | dead hang /.test(mots)) return 'autre';
+    if (/ landmine /.test(mots)) return 'landmine';
+    return / (barre|barbell)s? | ez /.test(mots) ? 'barre' : '';
+  }
   function montageDisques(etat, exo) {
     var c = trouverCatalogue(etat, slug(exo.nom)), m = (c && c.montage) || {};
-    var mots = ' ' + slug([exo.nom].concat(exo.outils || []).join(' ')) + ' ';
-    var barre = / (barre|barbell)s? /.test(mots) && !/ barre fixe | (a|sur|barres) (la )?barres? paralleles? /.test(mots);
+    var l = (exo.outils || []).map(sorteDeCharge).filter(Boolean);
+    /* PLUSIEURS EQUIPEMENTS : une barre accrochee a une POULIE n'est qu'une
+       poignee ; un landmine prime sur la barre qu'il porte ; une barre prime sur
+       le reste (un elastique ajoute a une barre chargee). */
+    var sorte = ['poulie', 'landmine', 'barre', 'sans', 'autre'].filter(function (x) { return l.indexOf(x) >= 0; })[0]
+      || sorteDeCharge(exo.nom);
+    var support = nombre(m.support), barre = sorte === 'barre' || sorte === 'landmine';
+    var regle = support != null || m.deux === true;
     return {
-      cache: m.cache != null ? !!m.cache : / (haltere|halteres|dumbbell|kettlebell|machine)s? /.test(mots),
-      support: nombre(m.support),
-      deux: m.deux != null ? !!m.deux : barre
+      cache: m.cache != null ? !!m.cache : !barre && (sorte === 'sans' || !regle),
+      support: support,
+      /* Un landmine se charge d'un seul cote. */
+      deux: m.deux != null ? !!m.deux : sorte === 'barre'
     };
   }
   /* La ligne sous la charge, ou '' quand il n'y a rien a dire. */
@@ -8539,7 +8574,7 @@
     chargeParArticulation: chargeParArticulation,
     coteValide: coteValide, nomCote: nomCote, courtCote: courtCote,
     usagesExercice: usagesExercice, renommerExercice: renommerExercice,
-    autreBras: autreBras, jumeauDe: jumeauDe, groupesBras: groupesBras, gaucheDAbord: gaucheDAbord,
+    autreBras: autreBras, nomAvecBras: nomAvecBras, jumeauDe: jumeauDe, groupesBras: groupesBras, gaucheDAbord: gaucheDAbord,
     dedoublerBras: dedoublerBras, fusionnerBras: fusionnerBras, faitParBras: faitParBras, serieNotee: serieNotee,
     garderPaires: garderPaires, copierChangements: copierChangements, photoExercice: photoExercice,
     separerBras: separerBras, reunirBras: reunirBras,

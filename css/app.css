@@ -475,7 +475,8 @@ html:has(.exo-seance) { overflow-anchor: none; }
 .cran-voir > small:empty { display: none; }
 .paire .cran-voir { column-gap: 5px; }
 .paire .cran-voir > span { font-size: 1rem; }
-.paire .cran-voir > small { margin-left: 20px; }
+.paire .cran-voir > small { margin-left: 20px; line-height: 1.2; }
+@media (max-width: 359px) { .paire .cran-voir > small.avant { display: none; } }
 .cran.la .cran-voir { color: var(--texte); }
 .cran.fait .cran-voir > span { color: var(--laiton); }
 .cran.record .cran-voir > span::after { content: " ★"; }
@@ -599,6 +600,10 @@ body.saisie-ailleurs .serie.active { scroll-margin-bottom: 12px; }
    proposee est attenuee, la valeur ecrite est blanche. */
 .pas .serie-saisie { font-size: 2.6rem; font-weight: 700; letter-spacing: -.03em; line-height: 1; min-height: 52px;
                      background: none; border-color: transparent; padding: 0; }
+/* Le grand chiffre tient dans SA case, quelle que soit sa longueur. */
+.pas:not(.texte) > label { container-type: inline-size; }
+.pas:not(.texte) .serie-saisie { font-size: min(2.6rem, calc(170cqw / var(--signes, 2))); }
+.serie[data-cols="3"] .pas:not(.texte) .serie-saisie { font-size: min(1.9rem, calc(170cqw / var(--signes, 2))); }
 .pas .serie-saisie::placeholder { color: var(--texte-2); font-weight: 700; }
 .pas .serie-saisie.vide::placeholder { font-size: 1.1rem; font-weight: 400; letter-spacing: 0; }
 .pas.texte .serie-saisie { font-size: 1.5rem; letter-spacing: 0; }
@@ -644,7 +649,8 @@ body.saisie-ailleurs .serie.active { scroll-margin-bottom: 12px; }
 @media (max-height: 700px) {
   .serie.active { gap: 4px 8px; padding: 4px 10px 8px; }
   .pas > button { height: 48px; }
-  .pas .serie-saisie { font-size: 2.1rem; min-height: 44px; }
+  .pas .serie-saisie { min-height: 44px; }
+  .pas:not(.texte) .serie-saisie { font-size: min(2.1rem, calc(170cqw / var(--signes, 2))); }
   .serie > .serie-ok, .serie-go { height: 48px; min-height: 48px; }
 }
 

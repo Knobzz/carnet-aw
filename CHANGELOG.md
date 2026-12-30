@@ -15,6 +15,25 @@ qui disparaît, pas la donnée.
 
 ---
 
+## 2.1.2
+
+- **Les disques ne s'affichent plus que pour une barre** : Barre, Barre EZ, Barre guidée
+  ou Landmine, choisie dans l'équipement ou écrite dans le nom. Poulie, élastique ou
+  exercice sans équipement : plus rien.
+- Pour les voir sur un autre exercice (une tige de charge) : ⋯, « Disques à mettre »,
+  « Montrer les disques ».
+- **Échec, dégressive… valent pour les deux bras**, en séance comme au programme. Une
+  série déjà faite n'est jamais modifiée : tu peux noter l'échec d'un seul bras.
+- **Plus de repos entre les deux bras** : il part quand le gauche et le droit ont fait la
+  série. Le gauche passe toujours en premier, sauf si tu commences par le droit.
+- **Passer une série à l'échec garde sa charge** et son « Précédent ».
+- **« avant 20×10 »** se lit sur chaque ligne en deux bras, comme à deux mains.
+- **La charge se lit en entier sur un petit téléphone** : « 22,5 » pouvait s'afficher « 22 ».
+- La dégressive s'écrit **Dg** : « D » reste le bras droit.
+- « − Série » sur des séries déjà notées propose aussi **les deux bras**.
+
+---
+
 ## 2.1.1
 
 - **Bras gauche + bras droit : un seul exercice à l'écran**, dans l'éditeur de programme

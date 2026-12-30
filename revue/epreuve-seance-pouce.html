@@ -42,7 +42,7 @@
   function ex(m, nom, series, x) { return m.exerciceProgramme(Object.assign({ nom: nom, aw: true, reposSecondes: 90, series: series }, x || {})); }
   function lancer(A, exos) { var m = A.m, e = A.store.vide(), p = m.programme('Essai'); p.exercices = m.renumeroter(exos); e.programmes = [p];
     A.store.remplacer(e); A.vues.seance.lancer(A.store.etat().programmes[0]); return A.store.etat().seances[0]; }
-  function bt(w, t) { return [].filter.call(w.document.querySelectorAll('button'), function (b) { var x = b.textContent.trim(); return x.indexOf(t) === 0 || (b.closest('.popo') && x.indexOf(t) === 1); }).pop(); }
+  function bt(w, t) { return [].filter.call(w.document.querySelectorAll('button'), function (b) { var x = b.textContent.trim(); return x.indexOf(t) === 0 || (b.closest('.popo') && [1, 2].indexOf(x.indexOf(t)) >= 0); }).pop(); }
   /* Depuis la 2.0.0 la série en cours s'ouvre DANS la liste, plus en bas : ce
      qui se mesurait sur le pavé se mesure sur elle. */
   function pave(w) { return w.document.querySelector('.serie.active'); }

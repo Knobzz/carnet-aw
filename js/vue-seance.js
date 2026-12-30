@@ -61,7 +61,9 @@
 
   /* La prochaine serie a faire : l'AUTRE BRAS au meme rang, puis le rang
      suivant, puis ce qui manque, puis les exercices suivants en faisant le tour.
-     Commencer par le droit donne droit, gauche, droit, gauche. */
+     Commencer par le droit donne droit, gauche, droit, gauche ; sinon LE GAUCHE
+     D'ABORD, quel que soit l'ordre du programme — MB, 30/12 : « j'apprecie que le
+     gauche soit en premier, c'est mon bras faible ». */
   function prochaine() {
     var blocs = refs.blocs, depart = 0, rang = -1, bras = 0;
     blocs.forEach(function (b, i) {
@@ -74,7 +76,8 @@
     for (var k = 0; k < blocs.length; k++) {
       var b = blocs[(depart + k) % blocs.length];
       var n = b.exos.reduce(function (m, x) { return Math.max(m, x.series.length); }, 0);
-      var ordre = k === 0 && rang >= 0 && b.exos.length === 2 ? [1 - bras, bras] : b.exos.map(function (x, i) { return i; });
+      var ordre = k === 0 && rang >= 0 && b.exos.length === 2 ? [1 - bras, bras] 
+        : (b.exos.length === 2 ? A.m.gaucheDAbord(b.exos) : b.exos).map(function (x) { return b.exos.indexOf(x); });
       for (var j = 0; j < n; j++) {
         var r = ((k === 0 && rang > 0 ? rang : 0) + j) % n;
         for (var a = 0; a < ordre.length; a++) {
@@ -219,6 +222,8 @@
   function ligneSerie(exo, serie, listeNoeud, paire, base) {
     var tc = A.m.typeCharge(exo.typeCharge);
     var cols = A.m.colonnes(exo);
+    /* « Curl, gauche » : pendant le repos l'ecran est deja sur l'autre bras. */
+    var nomEtBras = A.m.autreBras(exo.cote) ? A.m.nomAvecBras(exo) : exo.nom;
     var ligne = h('div', { class: 'serie' + (serie.faite ? ' faite' : ''),
                            'data-cols': String(cols.length) });
 
@@ -227,10 +232,23 @@
     num.addEventListener('click', function () {
       /* Le RPE est ici AUSSI : l'appui long sur le ✓ est rapide mais ne
          s'invente pas. Un geste qui n'existe qu'en appui long est introuvable. */
-      A.ui.feuille('Série ' + (exo.series.indexOf(serie) + 1), A.m.ORDRE_TYPES.map(function (t) {
+      /* LE TYPE VAUT POUR LES DEUX BRAS — MB, 30/12 : « quand je mets un exo bras
+         gauche a l'echec, ca ne met pas automatiquement echec pour le bras droit ».
+         Comme au programme. JAMAIS SUR UNE SERIE DEJA FAITE : le gauche a pu lacher
+         et pas le droit, et ce qui est note ne se recrit pas. */
+      var autre = paire && paire.filter(function (x) { return x !== exo; })[0];
+      var jumelle = autre && autre.series[exo.series.indexOf(serie)];
+      if (jumelle && (jumelle.faite || jumelle.type !== serie.type)) jumelle = null;
+      A.ui.feuille('Série ' + (exo.series.indexOf(serie) + 1) + (jumelle ? ', les deux bras' : exo.cote && paire ? ', ' + A.m.nomCote(exo.cote).toLowerCase() : ''), A.m.ORDRE_TYPES.map(function (t) {
         return { lettre: A.m.TYPES_SERIE[t].lettre || '#', nom: A.m.TYPES_SERIE[t].nom,
                  action: function () {
                    serie.type = t;
+                   if (jumelle) {
+                     jumelle.type = t;
+                     var b = blocDe(autre.id), la = b.listes[b.exos.indexOf(autre)];
+                     renumeroter(autre, la);
+                     rafraichirPrecedents(autre, la);
+                   }
                    renumeroter(exo, listeNoeud);
                    /* Le type decide du rang : la colonne PRECEDENT de tout
                       l'exercice doit etre relue, pas seulement cette ligne. */
@@ -240,7 +258,7 @@
                    majTotaux(); sauver();
                  } };
       }).concat([
-        { lettre: 'R', nom: serie.rpe == null ? 'Noter le RPE' : 'RPE : ' + serie.rpe,
+        { lettre: 'R', nom: (serie.rpe == null ? 'Noter le RPE' : 'RPE : ' + serie.rpe) + (jumelle ? ', ' + A.m.nomCote(exo.cote).toLowerCase() + ' seulement' : ''),
           action: ouvrirRpe }
       ]));
     });
@@ -289,6 +307,9 @@
       cols.forEach(function (id) {
         var p = proposer(id);
         champs[id].placeholder = p || '—';
+        /* LE CHIFFRE ENTIER, TOUJOURS : « 22,5 » se lisait « 22 » sur un telephone
+           etroit. Le style reduit la taille d'apres ce nombre de signes. */
+        champs[id].style.setProperty('--signes', Math.max(2, (champs[id].value || p || '').length));
       });
       if (disques && ici && ici.serie === serie.id) majDisques();
     };
@@ -400,7 +421,7 @@
     }
 
     function ouvrirRpe() {
-      A.ui.feuille('RPE — ' + exo.nom + ', série ' + (exo.series.indexOf(serie) + 1), [6, 7, 8, 9, 10].map(function (v) {
+      A.ui.feuille('RPE — ' + nomEtBras + ', série ' + (exo.series.indexOf(serie) + 1), [6, 7, 8, 9, 10].map(function (v) {
         return { lettre: String(v),
                  nom: ({ 6: 'il restait 4 reps', 7: 'il restait 3 reps', 8: 'il restait 2 reps',
                          9: 'il restait 1 rep', 10: 'rien de plus' })[v],
@@ -419,7 +440,13 @@
         longFait = true;
         /* PENDANT LE REPOS, l'appui long note la serie qu'on vient de FINIR : le
            bouton est deja sur la suivante, qui n'a pas commence. */
-        var finie = !serie.faite && A.ui.chrono.actif() && !A.ui.chrono.enEffort() && ligneDe(derniere);
+        var enRepos = A.ui.chrono.actif() && !A.ui.chrono.enEffort(), autre = autreBrasDe();
+        /* Entre les deux bras il n'y a pas de repos : vingt secondes pour noter
+           celui qu'on vient de finir, s'il ne l'est pas. Ensuite on a commence
+           l'autre, et c'est de lui qu'on parle. */
+        var aLInstant = autre && autre.serie && derniere && autre.serie.id === derniere.serie
+          && autre.serie.rpe == null && Date.now() - derniere.a < 20000 && !A.ui.chrono.enEffort();
+        var finie = !serie.faite && (enRepos || aLInstant) && ligneDe(derniere);
         (finie ? finie._rpe : ouvrirRpe)();
       }, 550);
     });
@@ -433,6 +460,24 @@
       if (Date.now() - avanceA < 500) return;
       valider();
     });
+    /* La meme serie de l'autre bras, ou null. */
+    function autreBrasDe() {
+      var x = paire && paire.filter(function (y) { return y !== exo; })[0];
+      return x ? { exo: x, serie: x.series[exo.series.indexOf(serie)], rang: exo.series.indexOf(serie) } : null;
+    }
+    /* PAS DE REPOS ENTRE LES DEUX BRAS — MB, 30/12 : « j'enchaine ». Il part quand
+       les deux ont fait cette serie. Qui fait tout un bras puis l'autre le retrouve
+       a la DEUXIEME serie : l'autre a alors plus d'une serie de retard, on
+       n'alterne pas. A la premiere, rien ne permet encore de le savoir. */
+    function lancerRepos() {
+      var a = autreBrasDe();
+      if (a && a.serie && !a.serie.faite && (a.rang === 0 || a.exo.series[a.rang - 1].faite)) {
+        A.ui.chrono.arreter();   /* meme fini, il resterait a compter le depassement */
+        return;
+      }
+      A.ui.chrono.demarrer(a ? Math.max(exo.reposSecondes || 0, a.exo.reposSecondes || 0) : exo.reposSecondes,
+        (a && a.serie && a.serie.faite ? exo.nom : nomEtBras) + ' · série ' + (exo.series.indexOf(serie) + 1));
+    }
     function valider() {
       /* UNE FOURCHETTE N'EST PAS UN RESULTAT. « 8-10 » recopie tel quel
          comptait ZERO kilo, et l'ecran disait qu'il manquait une valeur. On
@@ -469,8 +514,7 @@
             champs[id].value = p;
           }
         });
-        var r = exo.series.indexOf(serie) + 1;
-        A.ui.chrono.demarrer(exo.reposSecondes, exo.nom + ' · série ' + r);
+        lancerRepos();
       } else {
         serie.faiteA = null;
       }
@@ -482,7 +526,7 @@
           + ' : ' + A.m.texteRecord(exo, A.m.lireRecord(exo, serie)));
       }
       /* ET ON PASSE A LA SUIVANTE : le pouce ne bouge pas. */
-      if (serie.faite) derniere = { exo: exo.id, serie: serie.id };
+      if (serie.faite) derniere = { exo: exo.id, serie: serie.id, a: Date.now() };
       /* …sauf si on en regarde une autre : elle ne doit pas filer sous le doigt. */
       if (serie.faite && ici && ici.serie === serie.id) { avanceA = Date.now(); activer(prochaine(), true, hautDuBouton); }
     }
@@ -570,9 +614,9 @@
     bloc.appendChild(h('div', { class: 'exo-entete' }, ouvrir, points, menu));
     ouvrir.addEventListener('click', function () {
       var la = null;
-      /* Le premier rang qui manque, le bras de la seance d'abord. */
+      /* Le premier rang qui manque, le gauche d'abord. */
       for (var r = 0; !la && r < 99; r++) {
-        exos.forEach(function (x) {
+        (paire || exos).forEach(function (x) {
           if (!la && x.series[r] && !x.series[r].faite) la = { exo: x.id, serie: x.series[r].id };
         });
       }
@@ -698,8 +742,12 @@
           var num = l.querySelector('.serie-num');
           c.firstChild.children[0].textContent = num.textContent;
           c.firstChild.children[1].textContent = l._texte();
-          c.firstChild.children[2].textContent = s.rpe != null ? 'RPE ' + s.rpe
-            : !paire && prec._prec ? 'avant ' + prec.textContent : '';
+          /* « avant 20×10 », a deux bras aussi — MB, 30/12, sur exemple. Serre, il
+             tient sous la valeur ; sous 360 px le style le retire. */
+          var sous = c.firstChild.children[2];
+          sous.className = s.rpe == null ? 'avant' : '';
+          sous.textContent = s.rpe != null ? 'RPE ' + s.rpe
+            : prec._prec ? 'avant ' + (paire ? prec.textContent.replace(/ × /g, '×') : prec.textContent) : '';
           c.firstChild.setAttribute('aria-label', 'Ouvrir la ' + nom + (s.faite ? ', faite' : ', à faire') + (rec ? ', record' : ''));
           c.lastChild.setAttribute('aria-label', 'Valider la ' + nom);
           c.lastChild.setAttribute('aria-pressed', s.faite ? 'true' : 'false');
@@ -759,7 +807,8 @@
          serie deja faite qu'un + corrigerait par erreur. */
       var la = null;
       exos.forEach(function (x) { x.series.forEach(function (s) { if (ici && s.id === ici.serie) la = s; }); });
-      if (!la || la.faite) activer({ exo: exo.id, serie: neuves[0].id }, true); else revoir();
+      var p = (paire || exos)[0];   // le gauche d'abord
+      if (!la || la.faite) activer({ exo: p.id, serie: neuves[exos.indexOf(p)].id }, true); else revoir();
       sauver();
     });
 
@@ -787,7 +836,8 @@
       A.ui.feuille('Cette série est déjà notée. La retirer ?', l.map(function (x) {
         return { nom: (paire ? A.m.nomCote(x.cote) + ', ' : 'Retirer ') + A.m.texteSerie(x, derniere(x)), classe: 'bt-danger',
                  action: function () { oter([x]); } };
-      }));
+      }).concat(l.length === 2 && l[0].series.length === l[1].series.length
+        ? [{ nom: 'Les deux bras', classe: 'bt-danger', action: function () { oter(l); } }] : []));
     });
 
     zone.appendChild(h('div', { class: 'serie-actions' }, btMoins, btPlus));

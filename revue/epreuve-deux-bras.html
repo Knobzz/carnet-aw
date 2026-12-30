@@ -179,8 +179,10 @@
     egal([17, 24, 22.5, 60, 18.75, 0.5].map(function (k) { return D(k); }).join(' | '), '10+5+1+1 | 20+2.5+1+0.5 | 20+2.5 | 20+20+20 | 10+5+2.5+1.25 | 0.5', 'le moins de disques, et ça tombe juste');
     egal(D(17, [20, 10, 5]), '10+5~15', 'sinon le plus proche en dessous, et on le sait');
     var faux = 0; for (var k = 1; k <= 400; k++) { var c = m.composerDisques(k / 4, [20, 10, 5, 2.5, 1.25, 1, 0.5]); if (Math.abs(c.disques.reduce(function (a, b) { return a + b; }, 0) - c.total) > 1e-9) faux++; } egal(faux, 0, '[temoin] la somme des disques fait toujours le total annoncé');
-    var se = lancer(A, carnet(A, [ex(m, 'Pronation', s3('24', '10')), ex(m, 'Curl barre EZ', s3('40', '10')), ex(m, 'Curl haltères', s3('14', '10')), ex(m, 'Bande', s3('rouge', '10'), { typeCharge: 'elastique' })])), d = w.document; await pause(100);
+    var se = lancer(A, carnet(A, [ex(m, 'Wrist curl', s3('24', '10'), { outils: ['Barre'] }), ex(m, 'Curl barre EZ', s3('40', '10')), ex(m, 'Curl haltères', s3('14', '10')), ex(m, 'Bande', s3('rouge', '10'), { typeCharge: 'elastique' })])), d = w.document; await pause(100);
     var L = function () { var b = pave(w).querySelector('.pave-disques'); return b && !b.hidden ? b.textContent : ''; };
+    /* Depuis la 2.1.2 il faut une barre. Celle-ci est notee a 0 kg, d'un seul cote : on ne mesure ici que la ligne. */
+    m.trouverCatalogue(A.store.etat(), 'wrist-curl') || m.majCatalogue(A.store.etat(), { nom: 'Wrist curl', typeCharge: 'kg' }); m.trouverCatalogue(A.store.etat(), m.slug('Wrist curl')).montage = { support: '0', deux: false }; d.querySelectorAll('.exo-ouvrir')[1].click(); d.querySelectorAll('.exo-ouvrir')[0].click(); await pause(30);
     egal(L(), 'Disques : 20 + 2,5 + 1 + 0,5', 'la ligne est sous la charge'); pave(w).querySelectorAll('.pas button')[1].click(); egal(L(), 'Disques : 20 + 5', 'et suit le +');
     d.querySelectorAll('.exo-ouvrir')[2].click(); await pause(30); egal(L(), '', 'rien pour des haltères'); d.querySelectorAll('.exo-ouvrir')[3].click(); await pause(30); egal(L(), '', '[temoin] ni pour une bande');
     d.querySelectorAll('.exo-ouvrir')[1].click(); await pause(30); egal(L(), 'Disques : combien pèse ta barre ?', 'une barre demande son poids une fois');
@@ -192,7 +194,7 @@
 
   await cas('10. Sur un petit téléphone', async function (w, A, m) {
     lancer(A, carnet(A, [ex(m, 'Extension verticale des triceps', s3('32,5', '12'), { cote: 'gauche', colonnes: ['charge', 'reps', 'duree'] }), ex(m, 'Extension verticale des triceps', s3('32,5', '12'), { cote: 'droit', colonnes: ['charge', 'reps', 'duree'] }), ex(m, 'Curl', s3('18', '10'))])); await pause(100);
-    pave(w)._valider(); await pause(120); var p = pave(w), d = w.document, r = p.getBoundingClientRect(), haut = d.querySelector('.entete').getBoundingClientRect().bottom, bas = d.querySelector('.chrono').getBoundingClientRect().top;
+    pave(w)._valider(); pave(w)._valider(); /* les deux bras : le repos part */ await pause(120); var p = pave(w), d = w.document, r = p.getBoundingClientRect(), haut = d.querySelector('.entete').getBoundingClientRect().bottom, bas = d.querySelector('.chrono').getBoundingClientRect().top;
     vrai(r.top >= haut && r.bottom <= bas, 'trois colonnes, deux bras, repos ouvert : la série est entière, ' + Math.round(r.top - haut) + ' px au-dessus, ' + Math.round(bas - r.bottom) + ' dessous');
     vrai(d.documentElement.scrollWidth <= w.innerWidth, 'rien ne déborde');
     vrai([].every.call(p.querySelectorAll('button'), function (b) { var r = b.getBoundingClientRect(); return b.hidden || (r.width >= 43.5 && r.height >= 43.5); }), 'chaque bouton se touche au pouce');
