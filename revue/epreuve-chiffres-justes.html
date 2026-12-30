@@ -74,6 +74,12 @@
     var g = m.seanceMuscu(null); g.exercices = [faites(m, 'Gripper', 1, { typeCharge: 'niveau' })]; egal(m.volumeSeance(g).tonnage, 0, 'un gripper de niveau 20 ne pèse pas 20 kg'); g.exercices = [faites(m, 'Pompes', 1, { typeCharge: 'poids_corps', colonnes: ['reps'] })]; g.exercices[0].series[0].chargeReel = ''; egal(m.volumeSeance(g, 80).tonnagePoidsCorps, 640, 'huit pompes à 80 kg, sans colonne de charge : 640 kg'); egal(m.volumeSeance(g, null).tonnagePoidsCorps, 0, '[temoin] sans pesée, on n’invente rien');
   });
 
+  await cas('2 bis. Le vrai nombre de séries par région', async function (w, A, m) {
+    var e = A.store.vide(); seance(m, e, 0, [faites(m, 'Truc', 4, { muscles: ['fcr', 'fcu', 'long_palmaire'] }), faites(m, 'Machin', 3, { muscles: ['deltoide'] })]); A.store.remplacer(e); A.app.aller('suivi'); await pause(120);
+    var tr = w.document.querySelector('.table-regions tr[data-region="avant_bras_av"] .col-n'); egal(tr && tr.textContent, '4', 'le tableau des régions'); var g = [].map.call(w.document.querySelectorAll('.muscle-groupe-entete'), function (x) { return (/(\d+) sér/.exec(x.textContent) || [])[1]; }).join(); egal(g, '4,3', 'l’en-tête de chaque groupe de muscles, dans le même ordre');
+    var s = m.chargeParSemaine(e, 'region', 4).semaines; egal(s[s.length - 1].par.avant_bras_av, 4, 'et les semaines'); egal((m.comparerDeuxPeriodes(e, 'region', 4).filter(function (x) { return x.id === 'avant_bras_av'; })[0] || {}).ecart, 4, 'et l’écart'); egal(m.chargeParMuscle(e, 30).parMuscle.fcu, 4, '[temoin] chaque muscle garde le sien');
+  });
+
   await cas('3. De la séance au programme', async function (w, A, m) {
     function monte(exos) { var e = A.store.vide(), p = m.programme('Essai'); p.exercices = m.renumeroter(exos); e.programmes = [p]; A.store.remplacer(e); e = A.store.etat(); var s = m.seanceMuscu(e.programmes[0]); e.seances.push(s); return { e: e, s: s, p: e.programmes[0] }; }
     function fais(x, c, r) { x.series.forEach(function (y) { y.faite = true; y.chargeReel = c; y.repsReel = r; }); } function cibles(p) { return p.exercices.map(function (x) { return x.series[0].chargeCible; }).join(); }

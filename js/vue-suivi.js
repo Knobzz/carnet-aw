@@ -624,7 +624,7 @@
        41 muscles sur 8 regions : a plat, la liste ne se lit plus.
 
        L'ORDRE PAR SOLLICITATION TIENT AUX DEUX ETAGES — entre les groupes
-       (par la somme de leurs series) et a l'interieur de chacun. C'est la
+       (par leurs series, comme le tableau des regions) et a l'interieur de chacun. C'est la
        troisieme exigence, et la plus facile a perdre en groupant. */
     var barres = h('div', { class: 'barres-muscles', style: 'margin-top:12px' });
 
@@ -640,9 +640,8 @@
     var parGroupe = {}, ordreGroupes = [];
     classes2.forEach(function (m) {
       var g = m.groupe || 'autre';
-      if (!parGroupe[g]) { parGroupe[g] = { muscles: [], total: 0 }; ordreGroupes.push(g); }
+      if (!parGroupe[g]) { parGroupe[g] = { muscles: [], total: c.parRegion[g] || 0 }; ordreGroupes.push(g); }
       parGroupe[g].muscles.push(m);
-      parGroupe[g].total += (c.parMuscle[m.id] || 0);
     });
     ordreGroupes.sort(function (a, b) { return parGroupe[b].total - parGroupe[a].total; });
 

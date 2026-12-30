@@ -1158,8 +1158,8 @@
       /* 11 seances x 4 series de wrist curl, deux muscles de la loge
          anterieure chacun : le compte est pose a la main, pas relu depuis
          la fonction qu'on teste. */
-      v.egal(nombreDe('avant_bras_av'), 11 * 4 * 2,
-             'l’avant-bras antérieur compte ses séries, muscle par muscle');
+      v.egal(nombreDe('avant_bras_av'), 11 * 4,
+             'l’avant-bras antérieur compte ses séries, une fois chacune (MB, 30/12)');
       v.egal(nombreDe('epaule'), 11 * 3, 'l’épaule aussi');
       v.egal(nombreDe('bras_ar'), 0, 'le bras arrière n’a rien reçu');
 

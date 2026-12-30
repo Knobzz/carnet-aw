@@ -15,6 +15,14 @@ qui disparaît, pas la donnée.
 
 ---
 
+## 2.1.5
+
+- **Suivi, Régions** : le vrai nombre de séries. Une série qui fait travailler quatre muscles
+  de l'avant-bras compte pour une, pas pour quatre. Le tableau, les couleurs, l'écart, les
+  semaines et les groupes de muscles disent tous le même nombre.
+
+---
+
 ## 2.1.4
 
 La fin de la relecture complète : 63 défauts corrigés.

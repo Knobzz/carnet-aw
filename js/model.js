@@ -6872,6 +6872,17 @@
 
      `avecRecup` existe pour qui voudrait les deux : rien n'est perdu, c'est
      le DEFAUT qui change. */
+  /* LES REGIONS QU'UN EXERCICE TOUCHE, chacune UNE fois. Additionner les muscles
+     disait « 660 séries » a l'avant-bras pour 165 faites, et rougissait les regions
+     qui ont beaucoup de muscles. MB, 2026-12-30 : « le vrai nombre de series ». */
+  function regionsDe(ex) {
+    var l = [];
+    muscles(ex).forEach(function (id) {
+      var m = muscle(id);
+      if (m && l.indexOf(m.groupe) < 0) l.push(m.groupe);
+    });
+    return l;
+  }
   function chargeParMuscle(etat, depuisJours, avecRecup) {
     var parMuscle = {}, parCote = {}, parRegion = {}, total = 0, sansMuscle = 0;
     MUSCLES.forEach(function (m) { parMuscle[m.id] = 0; });
@@ -6887,11 +6898,10 @@
         if (!l.length) { sansMuscle += n; return; }
         var cotes = cotesCouverts(ex.cote);
         if (!cotes.length) cotes = [COTE_INCONNU];
+        regionsDe(ex).forEach(function (r) { parRegion[r] += n; });
         l.forEach(function (id) {
           parMuscle[id] += n;
           total += n;
-          var m = muscle(id);
-          if (m) parRegion[m.groupe] += n;
           cotes.forEach(function (c) {
             var cle = id + '|' + c;
             parCote[cle] = (parCote[cle] || 0) + n;
@@ -7991,9 +8001,8 @@
         var faites = (ex.series || []).filter(function (s) { return s.faite; }).length;
         if (!faites) return;
         if (axe === 'region') {
-          muscles(ex).forEach(function (id) {
-            var m = muscle(id);
-            if (m && par[sem][m.groupe] != null) par[sem][m.groupe] += faites;
+          regionsDe(ex).forEach(function (r) {
+            if (par[sem][r] != null) par[sem][r] += faites;
           });
         } else {
           (ex.forces || []).forEach(function (f) {

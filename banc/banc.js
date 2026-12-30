@@ -2395,7 +2395,12 @@
          + 'elles ne sont nulle part sur la carte, et l’écran le dit');
     v.egal(c.parCote['biceps|droit'], 5, '« les deux » compte à droite…');
     v.egal(c.parCote['biceps|gauche'], 2, '…et à gauche, comme pour les structures');
-    v.egal(c.parRegion.bras_av, 5, 'les régions du schéma additionnent leurs muscles');
+    v.egal(c.parRegion.bras_av, 5, 'une région compte les séries qui la touchent');
+    /* MB, 2026-12-30 : « Affiche le vrai nombre de séries par région ». */
+    var e4 = etatAvec([seance(jourIlYA(1), [exoM('Wrist curl', ['fcr', 'fcu', 'biceps'], 'droit', 4)])]);
+    var c4 = A.m.chargeParMuscle(e4, 28);
+    v.egal([c4.parRegion.avant_bras_av, c4.parRegion.bras_av, c4.parMuscle.fcr, c4.parMuscle.fcu].join(), '4,4,4,4',
+           'quatre séries sur deux muscles de l’avant-bras y font QUATRE séries, pas huit');
 
     /* Ce qui est mobilisé : un muscle ne compte que pour SON articulation. */
     var arts = A.m.chargeParArticulation(e, 28);
