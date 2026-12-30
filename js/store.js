@@ -141,7 +141,10 @@
   var ecoutes = [];          // callbacks « la persistance a changé d'état »
   var minuteur = null;
 
-  function signaler(msg) {
+  /* LE FICHIER PEUT TOMBER SEUL : le carnet, lui, s'ecrit toujours. */
+  var panneDuFichier = false;
+  function signaler(msg, duFichier) {
+    panneDuFichier = !!(msg && duFichier);
     if (panne === msg) return;
     panne = msg;
     ecoutes.forEach(function (f) { try { f(panne); } catch (e) {} });
@@ -205,6 +208,7 @@
       if (dq) d.reglages.disques = dq;
     }
     if (typeof brut.seanceEnCoursId === 'string') d.seanceEnCoursId = brut.seanceEnCoursId;
+    if (typeof brut.seanceRetourId === 'string') d.seanceRetourId = brut.seanceRetourId;
     /* LA REVISION TRAVERSE `normaliser`, ET C'EST VITAL.
 
        `normaliser` est une liste blanche : une cle qu'elle ignore disparait
@@ -549,8 +553,9 @@
     if (!d || !d.le) return { jamais: true, seances: n, depuis: n, jours: null };
     var jours = null;
     try {
-      var t = new Date(d.le).getTime();
-      if (!isNaN(t)) jours = Math.floor((Date.now() - t) / 86400000);
+      /* DES JOURS DE CALENDRIER : l'ecran dit « hier », pas « il y a 24 h ». */
+      var j = A.m.joursDepuis(A.m.jourLocalDe(d.le));
+      if (!isNaN(j)) jours = j;
     } catch (e) {}
     return { jamais: false, le: d.le, jours: jours, seances: n,
              depuis: Math.max(0, n - (+d.seances || 0)) };
@@ -676,7 +681,7 @@
     if (!poigneeFichier) return Promise.resolve(false);
     fichierVerifie = true;
     etatFichier.panne = '';
-    return ecrireFichier(true).then(function (ok) { signaler(messageFichier()); return ok; });
+    return ecrireFichier(true).then(function (ok) { signaler(messageFichier(), true); return ok; });
   }
 
   function ecrireFichier(tout_de_suite) {
@@ -695,22 +700,22 @@
     }
     var texte;
     try { texte = JSON.stringify(etat, null, 2); }
-    catch (e) { etatFichier.panne = 'donnees illisibles'; return Promise.resolve(false); }
+    catch (e) { etatFichier.panne = 'données illisibles'; return Promise.resolve(false); }
 
     return poigneeFichier.queryPermission({ mode: 'readwrite' }).then(function (p) {
       /* ON NE DEMANDE RIEN ICI. `requestPermission` exige un geste de MB :
          l'appeler depuis une ecriture de fond echouerait, et pire,
          consommerait le droit de demander. L'ecran s'en charge. */
       if (p !== 'granted') {
-        etatFichier.panne = 'permission a redonner';
-        signaler(messageFichier());
+        etatFichier.panne = 'permission à redonner';
+        signaler(messageFichier(), true);
         return false;
       }
       return (fichierVerifie ? Promise.resolve('') : poigneeFichier.getFile().then(function (f) { return f.text(); }))
         .then(function (la) {
         if (!fichierVerifie && fichierPlusComplet(la, etat)) {
           etatFichier.panne = 'plus complet';
-          signaler(messageFichier());
+          signaler(messageFichier(), true);
           return false;
         }
         fichierVerifie = true;
@@ -737,11 +742,11 @@
       etatFichier.actif = true;
       etatFichier.nom = h.name || 'carnet-aw.json';
       return h.queryPermission({ mode: 'readwrite' }).then(function (p) {
-        etatFichier.panne = p === 'granted' ? '' : 'permission a redonner';
+        etatFichier.panne = p === 'granted' ? '' : 'permission à redonner';
         /* ON LE DIT TOUT DE SUITE, sans attendre une ecriture : au
            demarrage, MB doit savoir AVANT de saisir que le fichier ne
            suivra pas. */
-        signaler(messageFichier());
+        signaler(messageFichier(), true);
         return p === 'granted';
       });
     }).catch(function (e) {
@@ -754,8 +759,8 @@
   function redonnerPermissionFichier() {
     if (!poigneeFichier) return Promise.resolve(false);
     return poigneeFichier.requestPermission({ mode: 'readwrite' }).then(function (p) {
-      etatFichier.panne = p === 'granted' ? '' : 'permission refusee';
-      signaler(messageFichier());
+      etatFichier.panne = p === 'granted' ? '' : 'permission refusée';
+      signaler(messageFichier(), true);
       if (p === 'granted') return ecrireFichier(true);
       return false;
     }).catch(function (e) {
@@ -771,7 +776,7 @@
      non plus : on n'alerte pas sur une fonctionnalite non utilisee. */
   function messageFichier() {
     if (!etatFichier.actif || !etatFichier.panne) return null;
-    if (etatFichier.panne === 'permission a redonner') {
+    if (etatFichier.panne === 'permission à redonner') {
       return "La sauvegarde automatique a décroché : le navigateur redemande "
            + "l’accès au fichier. Réglages, Sauvegarde automatique, "
            + "« Redonner l’accès » — sinon le fichier n’est plus tenu à jour.";
@@ -941,7 +946,7 @@
       /* `signaler(null)` EFFACAIT LE BANDEAU A CHAQUE SAUVEGARDE, donc un
          message pose par le fichier aurait vecu 400 ms. Le bandeau reflete
          maintenant l'etat REEL : rien a dire, ou la panne du fichier. */
-      signaler(messageFichier());
+      signaler(messageFichier(), true);
       poserFilet();
       /* LE FICHIER VIENT EN DERNIER, et son echec est avale : une serie
          enregistree ne doit pas echouer parce qu'un fichier externe n'a pas
@@ -1559,6 +1564,7 @@
     vide: vide,
     etat: function () { return etat; },
     panne: function () { return panne; },
+    panneCarnet: function () { return panneDuFichier ? null : panne; },
     surPanne: function (f) { ecoutes.push(f); }
   };
 })(window.App || (window.App = {}));

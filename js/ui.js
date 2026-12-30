@@ -223,6 +223,12 @@
   /* ---------- feuille de choix (remplace prompt/confirm) ---------- */
   function feuille(titre, options) {
     var fond = h('div', { class: 'popo', role: 'dialog', 'aria-modal': 'true', 'aria-label': titre });
+    /* LE SECOND APPUI D'UN DOUBLE APPUI tombait sur « Annuler », ne sous le doigt : la
+       question partait sans etre lue. `detail` vaut 0 au clavier. */
+    var ouverteA = Date.now();
+    fond.addEventListener('click', function (e) {
+      if (e.detail && Date.now() - ouverteA < 400) { e.stopImmediatePropagation(); e.preventDefault(); }
+    }, true);
     var boite = h('div', { class: 'popo-feuille' }, h('h3', { text: titre }));
     options.forEach(function (o) {
       if (!o) return;
@@ -353,16 +359,20 @@
   function notifierFinRepos(libelle) {
     if (!notificationsPossibles() || Notification.permission !== 'granted') return;
     if (document.visibilityState === 'visible') return;   // il regarde deja
-    try {
-      var n = new Notification('Repos terminé', {
-        body: libelle || 'Série suivante.',
-        icon: 'icones/icone-192.png',
-        badge: 'icones/icone-192.png',
-        tag: 'carnet-aw-repos',
-        renotify: true
-      });
-      n.onclick = function () { try { window.focus(); n.close(); } catch (e) {} };
-    } catch (e) { /* une notification refusee ne doit jamais casser la seance */ }
+    var o = { body: libelle || 'Série suivante.', icon: 'icones/icone-192.png', badge: 'icones/icone-192.png',
+              tag: 'carnet-aw-repos', renotify: true };
+    function directe() {
+      try {
+        var n = new Notification('Repos terminé', o);
+        n.onclick = function () { try { window.focus(); n.close(); } catch (e) {} };
+      } catch (e) { /* une notification refusee ne doit jamais casser la seance */ }
+    }
+    /* ANDROID REFUSE `new Notification` : la-bas, seul le service worker notifie. */
+    if (!navigator.serviceWorker) { directe(); return; }
+    navigator.serviceWorker.getRegistration().then(function (r) {
+      if (r && r.active) return r.showNotification('Repos terminé', o);
+      directe();
+    }).catch(directe);
   }
 
   /* ---------- chronomètre de repos ----------
@@ -552,7 +562,7 @@
 
   /* Echelle 0-10, en grille : onze boutons empiles seraient illisibles et
      demanderaient un defilement pour atteindre les valeurs hautes. */
-  function choisirIntensite(nomZone, actuelle, onChoix, coteActuel) {
+  function choisirIntensite(nomZone, actuelle, onChoix, coteActuel, sansRetrait) {
     var fond = h('div', { class: 'popo', role: 'dialog', 'aria-modal': 'true',
                           'aria-label': 'Intensité — ' + nomZone });
     var boite = h('div', { class: 'popo-feuille' });
@@ -591,7 +601,7 @@
     var ote = h('button', { class: 'bt bt-large bt-danger', style: 'margin-top:6px',
                             text: 'Retirer cette zone' });
     ote.addEventListener('click', function () { fermer(); onChoix('retirer', cote); });
-    boite.appendChild(ote);
+    if (!sansRetrait) boite.appendChild(ote);
 
     var annul = h('button', { class: 'bt bt-large bt-fantome', style: 'margin-top:6px', text: 'Annuler' });
     annul.addEventListener('click', function () { fermer(); });

@@ -50,7 +50,7 @@
   function blocSollicitation(e) {
     var f = document.createDocumentFragment();
     f.appendChild(section('Dernière sollicitation',
-      'Rouge : moins de 48 h. Laiton : 48 à 72 h.'));
+      'Rouge : aujourd’hui ou hier. Laiton : il y a 2 jours.'));
 
     var liste = A.m.derniereSollicitation(e);
     if (!liste.length) {
@@ -129,7 +129,7 @@
       var titre = h('b', { text: s.nom });
       if (avecCote) {
         titre.appendChild(h('span', { class: 'jeton jeton-cote',
-          text: s.nomCote || 'côté ?' }));
+          text: s.nomCote || 'deux mains ?' }));
       }
       corps.appendChild(h('div', { class: 'item-ligne', style: 'padding:7px 0;align-items:center' },
         titre,
@@ -155,10 +155,10 @@
       var liste = Object.keys(noms);
       corps.appendChild(h('div', { class: 'item-resume', style: 'margin-top:6px',
         text: avecCote
-          ? 'Sans côté renseigné : ' + liste.join(', ') + '. '
-          + 'Ces séries ne peuvent être attribuées ni à un bras ni à l’autre.'
-          : 'Aucun exercice ne dit quel bras il charge. Le côté se pose dans la fiche '
-          + 'd’un exercice ; c’est lui qui permet de relier une douleur au bras qui l’a chargée.' }));
+          ? 'À deux mains, ou bras non précisé : ' + liste.join(', ') + '. '
+          + 'Ces séries ne sont comptées pour aucun bras en particulier.'
+          : 'Aucun exercice n’est noté bras par bras. Dans sa fiche, « Comment tu le fais » '
+          + 'sépare le gauche du droit : c’est ce qui permet de relier une douleur au bras qui l’a chargée.' }));
     }
 
     carte.appendChild(corps);
@@ -293,7 +293,12 @@
     var corps = h('div', { class: 'carte-corps' });
 
     zones.forEach(function (z) {
-      var pts = A.m.suiviZone(e, z, 16);
+      var tous = A.m.suiviZone(e, z, 0), cotes = [];
+      tous.forEach(function (p) { var c = A.m.coteValide(p.cote); if (cotes.indexOf(c) < 0) cotes.push(c); });
+      /* DEUX BRAS FONT DEUX PENTES : melanges, le droit qui guerit et le gauche qui
+         empire se lisaient « stable ». */
+      cotes.forEach(function (cote) {
+      var l = tous.filter(function (p) { return A.m.coteValide(p.cote) === cote; }), pts = l.slice(-16);
       var connues = pts.filter(function (p) { return p.intensite != null; });
 
       var pente = h('div', { class: 'pente' });
@@ -319,10 +324,11 @@
 
       corps.appendChild(h('div', { style: 'margin-bottom:14px' },
         h('div', { class: 'item-ligne', style: 'align-items:baseline' },
-          h('b', { text: A.m.nomZone(z) }),
-          h('span', { style: 'font-size:.82rem', text: pts.length + ' fois' })),
+          h('b', { text: A.m.nomZone(z) + (cotes.length > 1 ? (cote ? ' ' + A.m.courtCote(cote) : ', bras non noté') : '') }),
+          h('span', { style: 'font-size:.82rem', text: l.length + ' fois' })),
         pente,
         h('div', { class: 'item-resume', style: 'margin-top:4px', text: resume })));
+      });
     });
 
     carte.appendChild(corps);
@@ -354,7 +360,7 @@
     var avecPdc = sem.some(function (s) { return (s.poidsCorps || 0) > 0; });
     var carte = h('div', { class: 'carte' });
     var corps = h('div', { class: 'carte-corps' });
-    var barres = h('div', { class: 'barres' });
+    var barres = h('div', { class: 'barres barres-serrees' });
 
     sem.forEach(function (s) {
       var pdc = s.poidsCorps || 0;
@@ -414,7 +420,7 @@
       corps.appendChild(h('div', { class: 'item-resume', style: 'margin:-3px 0 7px',
         text: 'Les séries tenues, isométries comprises. Des secondes ne s’additionnent pas à des kilos : elles se lisent à part.' }));
       var maxT = avecTst.reduce(function (m, s) { return Math.max(m, s.tempsSousTension); }, 0) || 1;
-      var barresT = h('div', { class: 'barres' });
+      var barresT = h('div', { class: 'barres barres-serrees' });
       sem.forEach(function (s) {
         if (!s.tempsSousTension) return;
         barresT.appendChild(h('div', { class: 'barre' },
@@ -498,6 +504,12 @@
     function retenu(m) { return !regionChoisie || m.groupe === regionChoisie; }
 
     if (!c.total) {
+      /* DEUX CAUSES, DEUX MESSAGES, comme Regions. */
+      if (A.m.chargeParMuscle(e, A.m.joursDeLaFenetre(26)).total) {
+        f.appendChild(h('div', { class: 'vide' }, h('strong', { text: 'Rien sur ' + periode.nom }),
+          'Tes muscles sont renseignés, mais aucune série ne tombe dans cette période. Choisis-en une plus longue.'));
+        return f;
+      }
       f.appendChild(h('div', { class: 'vide' }, h('strong', { text: 'Aucun muscle renseigné' }),
         'Ouvre la fiche d’un exercice : coche ses mouvements, puis demande la proposition. '
       + 'Elle remplit les muscles d’après l’anatomie, et tu corriges.'));
@@ -735,7 +747,7 @@
     if (arts.some(function (x) { return x.series > 0; })) {
       var maxA = arts.reduce(function (m, x) { return Math.max(m, x.series); }, 0) || 1;
       corps.appendChild(h('div', { class: 'sous-titre', style: 'margin:16px 0 4px',
-                                   text: 'Ce que tu mobilises' }));
+                                   text: 'Ce que tu mobilises, récup comprise' }));
       var barresA = h('div', { class: 'barres barres-art barres-serrees' });
       arts.forEach(function (x) {
         barresA.appendChild(h('div', { class: 'barre' },
@@ -818,6 +830,10 @@
        se comparait a un 2 de septembre : « n'est pas revenue a la base ». */
     function veilleDe(r) {
       var l = A.m.suiviZone(e, r.zone, 0, r.cote).filter(function (p) { return p.date < auj && A.m.joursEntre(p.date, auj) <= 2; });
+      /* Bras pas note hier, precise ce matin : c'est la meme douleur. */
+      if (!l.length && r.cote) l = A.m.suiviZone(e, r.zone, 0).filter(function (p) {
+        return !A.m.coteValide(p.cote) && p.date < auj && A.m.joursEntre(p.date, auj) <= 2;
+      });
       return l[l.length - 1] || null;
     }
 
@@ -848,11 +864,10 @@
            relevé doit aller là où il le dit, pas là où la question le
            supposait. La question d'origine, elle, reste sans réponse. */
         A.ui.choisirIntensite(libelle(x.zone, x.cote), null, function (v, c) {
-          if (v === 'retirer') return;
           A.m.poserReleve(A.store.etat(), auj, x.zone, c, v);
           A.store.sauver(true);
           surReponse();
-        }, x.cote);
+        }, x.cote, true);
       });
       ligne.appendChild(bt);
       corps.appendChild(ligne);
@@ -870,11 +885,24 @@
       else if (ec.sens === 'stable') dit = 'au même niveau';
       else dit = 'rien à comparer';
 
-      corps.appendChild(h('div', { class: 'h24-ligne' },
-        h('div', { class: 'h24-quoi' },
-          h('b', { text: libelle(r.zone, r.cote) }),
-          h('span', { text: (veille && veille.intensite != null ? veille.intensite + ' → ' : '')
-                          + (r.intensite == null ? 'non chiffrée' : r.intensite + '/10') })),
+      var quoi = h('div', { class: 'h24-quoi' },
+        h('b', { text: libelle(r.zone, r.cote) }),
+        h('span', { text: (veille && veille.intensite != null ? veille.intensite + ' → ' : '')
+                        + (r.intensite == null ? 'non chiffrée' : r.intensite + '/10') }));
+      if (!r.libre) {
+        var btC = h('button', { class: 'bt bt-petit bt-fantome', style: 'padding:0 4px', text: 'Corriger' });
+        btC.addEventListener('click', function () {
+          A.ui.choisirIntensite(libelle(r.zone, r.cote), r.intensite, function (v, c) {
+            A.m.supprimerReleve(A.store.etat(), r.id);
+            /* LE MEME ID : une fusion ne doit pas ramener la reponse fausse. */
+            if (v !== 'retirer') A.m.poserReleve(A.store.etat(), r.date, r.zone, c, v).id = r.id;
+            A.store.sauver(true);
+            surReponse();
+          }, r.cote);
+        });
+        quoi.appendChild(btC);
+      }
+      corps.appendChild(h('div', { class: 'h24-ligne' }, quoi,
         h('span', { class: 'delai', dataset: { zone: ec.sens === 'hausse' ? 'chaud'
                                              : (ec.sens === 'baisse' ? 'froid' : 'tiede') },
                     text: dit })));
@@ -957,7 +985,7 @@
         text: 'Répétitions tenues, semaine par semaine. C’est ce qui dit si tu montes '
             + 'en charge ou si tu fais du surplace.' }));
       var maxR = sem.reduce(function (m, x) { return Math.max(m, x.reps); }, 0) || 1;
-      var barres = h('div', { class: 'barres' });
+      var barres = h('div', { class: 'barres barres-serrees' });
       sem.forEach(function (x) {
         if (!x.reps && !x.tempsSousTension) return;
         var val = A.m.fmt(x.reps) + ' reps'
@@ -1286,7 +1314,7 @@
         },
         h('td', {},
           h('span', { class: 'carre-region', 'aria-hidden': 'true',
-            style: 'background:' + (teinteRegion(total, maxi) || 'var(--fond-3)') }),
+            style: 'background:' + (teinteRegion(total, maxi) || 'var(--trait-fort)') }),
           h('span', { text: c.nom }),
           h('span', { class: 'ou-vue', text: ou })),
         h('td', { class: 'col-n', text: total ? String(total) : '—' }),
@@ -2025,6 +2053,12 @@
 
     if (sousOngletChoisi === 'sparring') {
       hote.appendChild(h('div', { class: 'portee', text: 'Sparrings notés seulement.' }));
+      /* PENDANT UNE SEANCE SEULEMENT : le reste du temps, ce geste vit sur Seance. */
+      if (e.seanceEnCoursId) {
+        var btSpar = h('button', { class: 'bt bt-large', style: 'margin-bottom:10px', text: '+ Noter un sparring' });
+        btSpar.addEventListener('click', function () { A.vues.sparring.nouveau(refaire); });
+        hote.appendChild(btSpar);
+      }
       hote.appendChild(blocLache(e, periode));
       hote.appendChild(blocTable(e, periode, refaire));
       hote.appendChild(blocStyleSparring(e, periode));

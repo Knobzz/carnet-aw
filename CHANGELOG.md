@@ -15,6 +15,37 @@ qui disparaît, pas la donnée.
 
 ---
 
+## 2.1.4
+
+La fin de la relecture complète : 63 défauts corrigés.
+
+**Des chiffres justes**
+
+- **Suivi** : « cette semaine » ne compte plus le dimanche d'avant. Une série n'est plus
+  comptée plusieurs fois dans « Ton style », à l'avant-bras et au coude. Chaque bras a sa
+  propre pente de douleur.
+- **De la séance au programme** : un exercice pas fait garde ses charges, deux exercices du
+  même nom ne se mélangent plus, une bande élastique d'un jour n'efface pas les kilos, et
+  un exercice passé en durée le reste.
+- **« Précédent »** ne montre plus une séance faite après celle que tu corriges.
+- **Annuler un ✓** retire ce qu'il avait écrit. Une charge ou une durée prévue en fourchette
+  te demande ce que tu as fait.
+- **Poids du corps** : compté même sans colonne de charge. Un gripper de niveau 2 ne pèse
+  plus 2 kg.
+
+**À l'écran**
+
+- **Récup** : un exercice à deux bras est un seul exercice. Tout décocher retire la journée
+  du Journal.
+- **Séance ouverte** : tu peux noter un sparring depuis Suivi, Sparring.
+- **Le bandeau rouge** ne recouvre plus le haut des écrans.
+- **Réponse du matin** : elle se corrige le jour même.
+- **Boutons plus grands** : muscles du Suivi, façons d'exécuter un exercice, périodes.
+- **Journal** : le bras est écrit, et six séries n'écrasent plus le nom.
+- **Fin de repos** : la notification part aussi sur Android, si tu l'as activée.
+
+---
+
 ## 2.1.3
 
 Une relecture complète de l'application. Premier lot : **tout ce qui pouvait perdre des

@@ -3,7 +3,7 @@
   'use strict';
   var h = A.ui.h;
 
-  window.APP_VERSION = '2.1.3';
+  window.APP_VERSION = '2.1.4';
 
   var ONGLETS = [
     { id: 'seance',     nom: 'Séance',    icone: 'M7 7v10M17 7v10M7 12h10M3 9.5v5M21 9.5v5' },
@@ -39,6 +39,10 @@
      l'inverse. */
   var jourRendu = null;
 
+  /* LA PLACE DU BANDEAU : il flotte, donc il recouvrait les premiers boutons. */
+  function placeAlerte() {
+    document.documentElement.style.setProperty('--bandeau', alerteN ? alerteN.offsetHeight + 16 + 'px' : '0px');
+  }
   function majAlerte() {
     /* TANT QU'IL N'EST PAS RECUPERE : la premiere saisie effacait l'alerte, et le
        carnet abime restait oublie dans un coin du telephone. */
@@ -46,7 +50,7 @@
       ? (A.store.substance(A.store.etat()) ? A.store.MOT_ANCIEN : A.store.MOT_ILLISIBLE) : null);
     /* DANS REGLAGES, on y est : le bandeau recouvrait le bloc qu'il designe. */
     if (courant === 'reglages' && (msg === A.store.MOT_ANCIEN || msg === A.store.MOT_ILLISIBLE)) msg = null;
-    if (!msg) { if (alerteN) { alerteN.remove(); alerteN = null; } return; }
+    if (!msg) { if (alerteN) { alerteN.remove(); alerteN = null; } placeAlerte(); return; }
     if (!alerteN) {
       /* LES DEUX CLASSES : `alerte` pour l'apparence, `bandeau-panne`
          pour le role — celui qui doit rester visible quoi qu'il arrive.
@@ -56,6 +60,7 @@
       hote.parentNode.insertBefore(alerteN, hote);
     }
     alerteN.lastChild.textContent = msg;
+    placeAlerte();
   }
 
   function majOnglets() {
@@ -150,6 +155,9 @@
     }
     document.addEventListener('visibilitychange', suivreLeJour);
     window.addEventListener('focus', suivreLeJour);
+    /* A LA FERMETURE D'UNE FICHE : au tour d'apres, une fois son `onFini` joue. */
+    document.addEventListener('panneau-ferme', function () { setTimeout(suivreLeJour, 0); });
+    window.addEventListener('resize', placeAlerte);
 
     /* L'AUTRE FENETRE A ECRIT : l'ecran suit, mais jamais sous les doigts — ni
        pendant une saisie, ni sous une fiche. Le carnet, lui, est deja a jour. */

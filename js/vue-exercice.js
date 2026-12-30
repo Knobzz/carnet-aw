@@ -94,7 +94,7 @@
         var max = tonnages.reduce(function (m, l) { return Math.max(m, l.tonnage); }, 0) || 1;
         var carte = h('div', { class: 'carte' });
         var corps = h('div', { class: 'carte-corps' });
-        var barres = h('div', { class: 'barres' });
+        var barres = h('div', { class: 'barres barres-serrees' });
         /* du plus ancien au plus récent : une pente se lit de gauche à droite,
            et une liste antéchronologique l'inverserait visuellement. */
         tonnages.slice().reverse().forEach(function (l) {

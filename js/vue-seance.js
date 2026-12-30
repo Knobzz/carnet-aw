@@ -41,7 +41,7 @@
     if (!b) return;
     b.exos.forEach(function (x, a) {
       x.series.forEach(function (s, i) {
-        if (s.id === e.detail.serie && !s.faite && b.listes[a].children[i]) b.listes[a].children[i]._valider();
+        if (s.id === e.detail.serie && !s.faite && b.listes[a].children[i]) b.listes[a].children[i]._valider(true);
       });
     });
   });
@@ -191,7 +191,7 @@
       var s = exo.series[i];
       if (!s) return;
       var bt = ligne.querySelector('.serie-prec');
-      var prec = A.m.dernierePerf(etat(), exo.slug, s.type, A.m.rangParType(exo.series, i), seance.id, exo.cote);
+      var prec = A.m.dernierePerf(etat(), exo.slug, s.type, A.m.rangParType(exo.series, i), seance.id, exo.cote, { seance: seance, exo: exo });
       var txt = A.m.texteDernierePerf(prec);
       bt.textContent = txt || '—';
       if (txt) {
@@ -275,7 +275,7 @@
        colonne d'un cran des qu'une serie etait inseree. */
     var rang = exo.series.indexOf(serie);
     var rangType = A.m.rangParType(exo.series, rang);
-    var prec = A.m.dernierePerf(etat(), exo.slug, serie.type, rangType, seance.id, exo.cote);
+    var prec = A.m.dernierePerf(etat(), exo.slug, serie.type, rangType, seance.id, exo.cote, { seance: seance, exo: exo });
     var txtPrec = A.m.texteDernierePerf(prec);
     var btPrec = h('button', { type: 'button', class: 'serie-prec', text: txtPrec || '—' });
     if (!txtPrec) btPrec.dataset.vide = '1';
@@ -356,7 +356,11 @@
         'aria-label': (sens > 0 ? 'Augmenter' : 'Diminuer') + ' : ' + def.label(tc) });
       b.addEventListener('click', function () {
         var texte = champs[id].value || proposer(id);
-        var n = Math.max(0, (lireNombre(id, texte) || 0) + sens * PAS[id]);
+        var n = lireNombre(id, texte);
+        /* UNE FOURCHETTE : le premier appui pose sa borne. Il repartait de zero. */
+        var bornes = n == null ? String(texte).split(/\s*[-–—à]\s*/).map(function (x) { return lireNombre(id, x); }) : [];
+        if (bornes.length === 2 && bornes[0] != null && bornes[1] != null) n = bornes[sens > 0 ? 1 : 0];
+        else n = Math.max(0, (n || 0) + sens * PAS[id]);
         var v = String(Math.round(n * 100) / 100);
         if (texte.indexOf(',') >= 0) v = v.replace('.', ',');
         champs[id].value = v;
@@ -378,7 +382,7 @@
         e.preventDefault();
         if (suivant) { suivant.focus(); suivant.select(); return; }
         champs[id].blur();
-        if (!serie.faite) ok.click();
+        if (!serie.faite) { longFait = false; ok.click(); }   // la touche n'est pas la fin d'un appui long
       });
     });
 
@@ -412,6 +416,8 @@
     }
     majOk();
     var videPrevenu = false;
+    var figes = {};   // ce que le ✓ a rempli lui-meme
+    var faiteAvant = null;   // l'heure d'un ✓ defait, sur une seance deja terminee
 
     /* Le RPE de la serie s'affiche en pastille sur le ✓ : il ne prend pas de
        colonne, et la ligne reste a cinq champs comme prevu. */
@@ -483,16 +489,21 @@
       A.ui.chrono.demarrer(a ? Math.max(exo.reposSecondes || 0, a.exo.reposSecondes || 0) : exo.reposSecondes,
         (a && a.serie && a.serie.faite ? exo.nom : nomEtBras) + ' · série ' + (exo.series.indexOf(serie) + 1));
     }
-    function valider() {
+    /* `auMinuteur` : la tenue est finie, les mains sont prises. */
+    function valider(auMinuteur) {
       /* UNE FOURCHETTE N'EST PAS UN RESULTAT. « 8-10 » recopie tel quel
          comptait ZERO kilo, et l'ecran disait qu'il manquait une valeur. On
          demande le nombre au lieu de l'inventer. */
-      var repsProposees = champs.reps ? proposer('reps') : '';
-      if (!serie.faite && champs.reps && !serie.repsReel && repsProposees
-          && A.m.nombre(repsProposees) == null) {
-        A.ui.toast('Prévu : ' + repsProposees + '. Tape les reps que tu as faites.');
-        champs.reps.focus();
-        return;
+      var flous = serie.faite ? [] : cols.filter(function (id) {
+        var def = A.m.colonne(id), p = proposer(id);
+        if (serie[def.reel] || !p || def.mode(tc) === 'text') return false;
+        return id === 'reps' ? A.m.nombre(p) == null : /^\s*\d[\d.,:]*\s*[-–—à]\s*\d/.test(p);
+      }), flou = flous[0];
+      if (flou) {
+        A.ui.toast('Prévu : ' + proposer(flou) + '. ' + ({ reps: 'Tape les reps que tu as faites.',
+          charge: 'Tape la charge que tu as mise.', duree: 'Tape la durée que tu as tenue.' })[flou]);
+        /* AU MINUTEUR, le reste attendra : la duree est notee, le repos part. */
+        if (auMinuteur !== true || flous.indexOf('duree') >= 0) { champs[flou].focus(); return; }
       }
       /* RIEN DU TOUT : la serie serait validee sans rien noter, et « Précédent »
          n'aurait rien a montrer la fois d'apres. On previent UNE fois. */
@@ -508,20 +519,30 @@
       majOk();
       ligne.classList.toggle('faite', serie.faite);
       if (serie.faite) {
-        serie.faiteA = new Date().toISOString();
+        serie.faiteA = faiteAvant || new Date().toISOString();
         /* Rien de saisi ? On fige la cible comme valeur réelle : valider veut
            dire « fait comme prévu », pas « fait, valeur inconnue ». */
         cols.forEach(function (id) {
           var def = A.m.colonne(id);
           var p = proposer(id);
-          if (!serie[def.reel] && p) {
+          if (!serie[def.reel] && p && flous.indexOf(id) < 0) {
             serie[def.reel] = p;
             champs[id].value = p;
+            figes[id] = p;
           }
         });
         lancerRepos();
       } else {
+        /* Corriger le soir ne rallonge pas la seance de l'apres-midi. */
+        faiteAvant = seance.dureeMesuree ? serie.faiteA : null;
         serie.faiteA = null;
+        /* LE ✓ REPREND CE QU'IL A ECRIT, jamais ce qui a ete tape : la serie annulee
+           restait comptee dans le volume. */
+        cols.forEach(function (id) {
+          var def = A.m.colonne(id);
+          if (figes[id] && serie[def.reel] === figes[id]) { serie[def.reel] = ''; champs[id].value = ''; }
+        });
+        figes = {};
       }
       majTotaux();
       A.store.sauver(true);
@@ -960,7 +981,7 @@
       var p = etat().programmes.filter(function (q) { return q.id === seance.programmeId; })[0];
       var l = p ? A.m.groupesBras(p.exercices).filter(function (g) { return memeNom(g[0]); }) : [];
       if (l.length !== 1 || !A.m.autreBras(l[0][0].cote)) return;
-      A.ui.feuille('À deux mains dans « ' + p.nom + ' » aussi ?', [
+      A.ui.feuille('À deux mains dans « ' + (p.nom || 'Sans nom') + ' » aussi ?', [
         { nom: 'Oui, à chaque séance', classe: 'bt-primaire', action: function () {
             if (l[0].length === 1) { l[0][0].cote = null; sauver(true); return; }
             A.panneau.garderQuelBras(l[0], function (garde, autre) { A.m.fusionnerBras(p.exercices, garde, autre); sauver(true); });
@@ -993,7 +1014,7 @@
       var p = etat().programmes.filter(function (q) { return q.id === seance.programmeId; })[0];
       var l = p ? p.exercices.filter(memeNom) : [];
       if (l.length !== 1 || (l[0].cote || null) !== (avant || null)) return;
-      A.ui.feuille('Les deux bras dans « ' + p.nom + ' » aussi ?', [
+      A.ui.feuille('Les deux bras dans « ' + (p.nom || 'Sans nom') + ' » aussi ?', [
         { nom: 'Oui, à chaque séance', classe: 'bt-primaire', action: function () {
             A.m.dedoublerBras(p.exercices, l[0], cote, A.m.exerciceProgramme);
             sauver(true);
@@ -1094,10 +1115,11 @@
 
     var deduite = A.m.dureeReelle(seance);
     var duree = h('input', { class: 'champ', type: 'number', min: '0', inputmode: 'numeric',
-                             value: seance.dureeMin == null ? '' : seance.dureeMin,
-                             placeholder: deduite == null ? '60' : String(deduite) });
+                             value: seance.dureeMin == null || seance.dureeMesuree ? '' : seance.dureeMin,
+                             placeholder: deduite != null ? String(deduite) : seance.dureeMin != null ? String(seance.dureeMin) : '60' });
     duree.addEventListener('input', function () {
       var n = parseInt(duree.value, 10);
+      delete seance.dureeMesuree;
       seance.dureeMin = isFinite(n) ? n : null; sauver();
     });
     var rpe = h('input', { class: 'champ', type: 'number', min: '1', max: '10', inputmode: 'numeric',
@@ -1138,9 +1160,11 @@
     [carte, refs.exos].forEach(function (z) {
       z.addEventListener('focusin', function (e) {
         if (!/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+        champSaisi = e.target;
         clearTimeout(minuteurBas); document.body.classList.add('saisie-ailleurs');
       });
       z.addEventListener('focusout', function () {
+        champSaisi = null;
         clearTimeout(minuteurBas);
         minuteurBas = setTimeout(function () { document.body.classList.remove('saisie-ailleurs'); }, 350);
       });
@@ -1184,9 +1208,10 @@
   function conclure(seance) {
     /* Si rien n'a ete saisi, on inscrit la duree mesuree plutot que de
        laisser un vide : l'information existe, autant la garder. */
-    if (seance.dureeMin == null) {
+    if (seance.dureeMin == null || seance.dureeMesuree) {
+      /* MARQUEE COMME MESUREE : la seance reprise ensuite la remesure. */
       var d = A.m.dureeReelle(seance);
-      if (d != null) seance.dureeMin = d;
+      if (d != null) { seance.dureeMin = d; seance.dureeMesuree = true; }
     }
     etat().seanceEnCoursId = suivante();
     A.ui.chrono.arreter();
@@ -1240,6 +1265,9 @@
     if (ecrit && report.sansBras && report.sansBras.length) {
       dit += ' Fait bras par bras, programme inchangé : ' + report.sansBras.join(', ') + '.';
     }
+    if (ecrit && report.autreCharge && report.autreCharge.length) {
+      dit += ' Type de charge changé, programme inchangé : ' + report.autreCharge.join(', ') + '.';
+    }
     if (ecrit && report.ignores && report.ignores.length) {
       dit += ' Pas retrouvé(s) dans la séance : ' + report.ignores.join(', ')
            + ' — ces cibles n’ont pas bougé.';
@@ -1274,7 +1302,7 @@
         var n = A.m.groupesBras(p.exercices).length;
         var ns = p.exercices.reduce(function (t, x) { return t + x.series.length; }, 0);
         var it = h('button', { class: 'item' },
-          h('div', { class: 'item-titre' }, h('h3', { text: p.nom })),
+          h('div', { class: 'item-titre' }, h('h3', { text: p.nom || 'Sans nom' })),
           h('div', { class: 'item-resume',
                      text: n + (n > 1 ? ' exercices' : ' exercice') + ' · ' + ns + (ns > 1 ? ' séries' : ' série') }));
         it.addEventListener('click', function () { lancer(p); });
@@ -1354,12 +1382,13 @@
      lendemain. Le jour compte, parce qu'une PWA est REPRISE, pas relancee :
      cette memoire survit a la nuit.
 
-     `retour` : la seance laissee en plan pour en corriger une autre. On y
-     revient en finissant, sinon ses charges n'iraient jamais au programme. */
-  var rouverte = null, retour = null;
+     `seanceRetourId` : la seance laissee en plan pour en corriger une autre. On y
+     revient en finissant, sinon ses charges n'iraient jamais au programme. DANS LE
+     CARNET : le telephone ferme l'app quand il veut. */
+  var rouverte = null;
   function reprendre(id, puis) {
     rouverte = { id: id, jour: A.m.aujourdHui() };
-    retour = puis || null;
+    if (puis) etat().seanceRetourId = puis; else delete etat().seanceRetourId;
     etat().seanceEnCoursId = id;
     A.store.sauver(true);
     A.app.aller('seance');
@@ -1367,9 +1396,9 @@
 
   /* La seance a reprendre une fois celle-ci finie ou supprimee, ou null. */
   function suivante() {
-    var id = retour;
-    retour = null;
-    return id && etat().seances.some(function (x) { return x.id === id; }) ? id : null;
+    var e = etat(), id = e.seanceRetourId;
+    delete e.seanceRetourId;
+    return id && e.seances.some(function (x) { return x.id === id; }) ? id : null;
   }
 
   /* LA QUESTION SUR UNE SEANCE OUBLIEE. Un ecran et non un message : tant
@@ -1395,10 +1424,10 @@
       bouton('La faire aujourd’hui', 'bt-primaire', function () {
         se.date = A.m.aujourdHui();
         se.heure = new Date().toISOString();
-        reprendre(se.id);
+        reprendre(se.id, etat().seanceRetourId);
       });
     }
-    bouton('La rouvrir sans changer sa date', '', function () { reprendre(se.id); });
+    bouton('La rouvrir sans changer sa date', '', function () { reprendre(se.id, etat().seanceRetourId); });
   }
 
   function rendre(conteneur) {
@@ -1421,6 +1450,26 @@
                       var s = affichee();
                       return s ? A.m.jourSemaine(s.date) + ' ' + A.m.dateCourte(s.date) : '';
                     } };
+
+  /* CLAVIER REPLIE PAR LE RETOUR D'ANDROID : le champ garde le focus, aucun focusout ne
+     part, et les onglets restaient caches. On suit donc la hauteur VISIBLE, comparee a
+     la plus grande vue a cette largeur. */
+  var champSaisi = null;
+  if (window.visualViewport) (function () {
+    var vv = window.visualViewport, large = 0, plein = 0;
+    function mesurer() {
+      var l = Math.round(vv.width * vv.scale), x = vv.height * vv.scale;
+      if (l !== large) { large = l; plein = 0; }
+      plein = Math.max(plein, x);
+      return x;
+    }
+    mesurer();
+    vv.addEventListener('resize', function () {
+      var x = mesurer();
+      if (!champSaisi || !champSaisi.isConnected) return;
+      document.body.classList.toggle('saisie-ailleurs', x < plein - 120);
+    });
+  })();
 
   function affichee() {
     var e = etat();

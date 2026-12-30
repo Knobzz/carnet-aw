@@ -444,11 +444,11 @@
 
       apres.appendChild(titre('Le résultat'));
       apres.appendChild(h('div', { class: 'grille-2' },
-        A.ui.groupe('Matchs gagnés', champ(x, 'gagnes', { clavier: 'numeric', vide: '0' })),
-        A.ui.groupe('Matchs perdus', champ(x, 'perdus', { clavier: 'numeric', vide: '0' }))));
+        A.ui.groupe('Matchs gagnés', champ(x, 'gagnes', { clavier: 'numeric', vide: '0' }, rendre)),
+        A.ui.groupe('Matchs perdus', champ(x, 'perdus', { clavier: 'numeric', vide: '0' }, rendre))));
       apres.appendChild(h('div', { class: 'grille-2' },
-        A.ui.groupe('Place', champ(x, 'place', { vide: '3e' })),
-        A.ui.groupe('Poids à la pesée', champ(x, 'pesee', { clavier: 'decimal', vide: '79,2' }))));
+        A.ui.groupe('Place', champ(x, 'place', { vide: '3e' }, rendre)),
+        A.ui.groupe('Poids à la pesée', champ(x, 'pesee', { clavier: 'decimal', vide: '79,2' }, rendre))));
       apres.appendChild(A.ui.groupe('À retenir', champ(x, 'retenir', { long: true, vide: 'Deux coudes levés au départ.' })));
       c.appendChild(apres);
 

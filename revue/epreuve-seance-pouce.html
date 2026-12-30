@@ -225,7 +225,7 @@
 
   await cas('12. L’éditeur et le Journal montrent tout', async function (w, A, m) {
     var se = lancer(A, [ex(m, 'Pronation', s3('24', '10'), { consigne: 'Lent', cote: 'droit' })]), d = w.document; se.exercices[0].series[0].faite = true; se.exercices[0].series[0].chargeReel = '24';
-    A.app.aller('programmes'); await pause(80); bt(w, 'Modifier').click(); await pause(200);
+    A.app.aller('programmes'); await pause(80); bt(w, 'Modifier').click(); for (var k = 0; k < 20 && !d.querySelector('.panneau .plan-ligne'); k++) await pause(100); await pause(100);
     var vu = function (s) { var n = d.querySelector('.panneau ' + s); return !!(n && n.offsetHeight); };
     var plus = [].filter.call(d.querySelectorAll('.panneau button'), function (b) { return b.textContent === '+ Série'; })[0], n = d.querySelectorAll('.panneau .plan-ligne').length;
     vrai(plus && plus.offsetHeight >= 40, 'éditeur : « + Série » est là'); plus.click(); egal(d.querySelectorAll('.panneau .plan-ligne').length, n + 1, 'éditeur : et il ajoute une série');

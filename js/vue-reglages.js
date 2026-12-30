@@ -267,7 +267,8 @@
       });
     }
     e.programmes.forEach(function (p) { voir(p.exercices); });
-    e.seances.forEach(function (se) { if (se.type === 'muscu') voir(se.exercices); });
+    (e.routinesRecup || []).forEach(function (r) { voir(r.exercices); });
+    e.seances.forEach(function (se) { voir(se.exercices); });
     return Object.keys(vus).length;
   }
 
@@ -322,10 +323,11 @@
                         text: 'Retirer ce réglage' }),
           'Appuyer encore pour retirer',
           function () {
-            A.m.supprimerReglageOutil(e, outil.nom, reglage.id);
+            var parti = A.m.supprimerReglageOutil(e, outil.nom, reglage.id);
             A.store.sauver(true);
             fermer();
-            A.ui.toast('Retiré. Les exercices qui le portent gardent leur mention.');
+            A.ui.toast(parti ? 'Retiré. Les exercices qui le portent gardent leur mention.'
+              : 'Rien n’a été retiré : ce réglage n’est plus sur cet outil.');
             apres && apres();
           }));
       }
@@ -476,13 +478,20 @@
             boiteReg.appendChild(h('div', { class: 'item-resume',
               text: 'Aucun pour l’instant.' }));
           }
+          /* LES REGLAGES PEUVENT VENIR D'UN OUTIL AU NOM VOISIN : on le dit, et c'est
+             lui qu'on modifie. « Retiré » s'affichait sans rien retirer. */
+          var porteur = A.m.outilPorteurDeReglages(e, outil.nom) || outil;
+          if (l.length && porteur !== outil) {
+            boiteReg.appendChild(h('div', { class: 'item-resume',
+              text: 'Ce sont ceux de « ' + porteur.nom + ' » : les changer ici les change là-bas.' }));
+          }
           l.forEach(function (r) {
             var b = h('button', { type: 'button', class: 'item-ligne item-bouton' },
               h('b', { text: r.nom }),
               h('span', { text: (r.muscles || []).length
                 ? (r.muscles || []).length + ' muscle(s)' : 'sans muscle' }));
             b.addEventListener('click', function () {
-              editerReglage(outil, r, function () { rendreReglages(); });
+              editerReglage(porteur, r, function () { rendreReglages(); });
             });
             boiteReg.appendChild(b);
           });
@@ -902,7 +911,7 @@
         } else if (inf.panne) {
           hote.appendChild(h('div', { class: 'item-resume',
             style: 'margin:0 2px 9px;color:var(--tendon)',
-            text: 'Le fichier n\u2019est plus tenu \u00e0 jour : ' + (inf.panne === 'permission a redonner' ? 'le navigateur redemande l’accès' : inf.panne) + '.' }));
+            text: 'Le fichier n\u2019est plus tenu \u00e0 jour : ' + (inf.panne === 'permission à redonner' ? 'le navigateur redemande l’accès' : inf.panne) + '.' }));
           var btPerm = h('button', { class: 'bt bt-large', style: 'margin-bottom:8px',
                                      text: 'Redonner l\u2019acc\u00e8s au fichier' });
           btPerm.addEventListener('click', function () {
@@ -1021,7 +1030,7 @@
 
     var carte = h('div', { class: 'carte' }, h('div', { class: 'carte-corps' },
       h('div', { class: 'item-ligne' }, h('b', { text: 'Écriture' }),
-        h('span', { text: A.store.panne() ? 'en échec' : (ok ? 'fonctionne' : 'inaccessible') })),
+        h('span', { text: A.store.panneCarnet() ? 'en échec' : (ok ? 'fonctionne' : 'inaccessible') })),
       h('div', { class: 'item-ligne' }, h('b', { text: 'Stockage durable' }), ligneDurable),
       h('div', { class: 'item-ligne' }, h('b', { text: 'Taille des données' }),
         h('span', { text: taille ? (taille / 1024).toFixed(1) + ' Ko' : '—' })),

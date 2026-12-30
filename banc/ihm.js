@@ -5134,20 +5134,16 @@
            'et on y voit ses exercices');
 
     /* ---- un second appui défait ---- */
-    /* MON ATTENTE ETAIT FAUSSE, PAS LE CODE. Décocher ne retire PAS la
-       journée tant qu'une valeur y reste saisie — cocher a rempli les
-       réels depuis les cibles, et ils restent. C'est une règle écrite
-       depuis le premier jour, et le banc la tenait déjà ailleurs. Ce qui
-       doit redescendre, c'est le COMPTE de séances faites. */
+    /* DEPUIS LA 2.1.4, le ✓ reprend ce qu'il a recopié : décochée, une journée
+       où rien n'a été tapé quitte le Journal. Une coche par erreur y restait. */
     var okA = doc.querySelectorAll('.recup-seance > .recup-seance-tete .serie-ok')[0];
     if (okA) okA.click();
     v.vrai(doc.body.textContent.indexOf('0 / 2 séances faites') >= 0,
            'un second appui défait la séance : l’en-tête redescend à '
          + '« 0 / 2 séances faites »');
-    v.egal(dujour(fen.App.store.etat()).length, 1,
-           '[temoin] la journée RESTE au journal : les valeurs saisies par '
-         + 'le ✓ y demeurent, et une journée qui porte des chiffres n’est '
-         + 'pas vide');
+    v.egal(dujour(fen.App.store.etat()).length, 0,
+           'et la journée quitte le Journal : rien n’y avait été tapé, '
+         + 'seulement coché');
 
     v.egal(debordements(doc, fen, LARGEUR).join(' · '), '',
            'rien ne déborde de 320 px');
@@ -5355,7 +5351,7 @@
            'et elle arrive REPLIÉE');
     v.egal(doc.querySelectorAll('.remarque-corps:not([hidden])').length, 0,
            'donc aucun corps n’est peint');
-    v.vrai(tete && tete.textContent.indexOf('ZÉRO sur le postérieur') >= 0,
+    v.vrai(tete && tete.textContent.indexOf('ZÉRO sur les extenseurs du poignet') >= 0,
            'mais le FAIT se lit sans ouvrir — replier n’est supportable que '
          + 'si la ligne qui reste dit quelque chose');
     /* LE TEXTE, PAS SA CASSE. « LACUNE » n'existe que dans le CSS
@@ -5483,8 +5479,13 @@
 
     /* --- décocher : la journée ressort --- */
     ok0.click();
+    v.egal(e.seances.length, 0,
+           'décocher retire la journée quand le ✓ seul l’avait remplie');
+    champ0.value = '25';
+    champ0.dispatchEvent(new fen.Event('input', { bubbles: true }));
+    ok0.click(); ok0.click();
     v.egal(e.seances.length, 1,
-           'décocher ne retire pas la journée tant qu’une valeur y reste saisie');
+           'mais pas tant qu’une valeur TAPÉE y reste');
     champ0.value = '';
     champ0.dispatchEvent(new fen.Event('input', { bubbles: true }));
     v.egal(e.seances.length, 0,

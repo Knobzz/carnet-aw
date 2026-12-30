@@ -26,6 +26,9 @@
     { id: 'elastique',   nom: 'Élastique',        unite: '',   labelCharge: 'Bande',  modeCharge: 'text',    tonnage: false },
     { id: 'poids_corps', nom: 'Poids du corps',   unite: 'kg', labelCharge: 'Lest',   modeCharge: 'decimal', tonnage: false }
   ];
+  /* LU, PLUS PROPOSE : les seances d'avant le 31/10 le portent encore, et un gripper
+     de niveau 2 fait dix fois devenait 20 kg souleves. */
+  var TYPE_NIVEAU = { id: 'niveau', nom: 'Niveau (gripper)', unite: '', labelCharge: 'Niveau', modeCharge: 'text', tonnage: false };
 
   /* Ce que la ligne de serie AFFICHE. Trois colonnes au plus : a 320 px, la
      quatrieme passerait sous 45 px avec la colonne PRECEDENT, et on ne lirait
@@ -904,6 +907,14 @@
       return new RegExp(motifDuMot(k)).test(s);
     });
     if (inverse) return [];
+    /* UNE POSITION TENUE N'EST PAS UN GESTE : « wrist curl en pronation » comptait
+       en toproll ET en hook. Meme regle que `musclesDuNom`. */
+    var tenue = false;
+    MARQUEURS_POSITION.forEach(function (k) {
+      if (s.indexOf(k) < 0) return;
+      tenue = true;
+      s = s.replace(new RegExp(motifDuMot(k), 'g'), ' ');
+    });
     s = s.replace(MOTS_MATERIEL_NOM, ' ');
 
     var out = [];
@@ -911,6 +922,7 @@
       var trouve = false;
       MOTS_FORCE[id].forEach(function (mot) {
         if (trouve) return;
+        if (tenue && GESTES_INVERSES[slug(mot)]) return;
         if (new RegExp(motifDuMot(mot)).test(s)) { out.push(id); trouve = true; }
       });
     });
@@ -3796,6 +3808,7 @@
 
   function typeCharge(id) {
     for (var i = 0; i < TYPES_CHARGE.length; i++) if (TYPES_CHARGE[i].id === id) return TYPES_CHARGE[i];
+    if (id === 'niveau') return TYPE_NIVEAU;
     return TYPES_CHARGE[0];
   }
   function nomZone(id) {
@@ -5410,6 +5423,7 @@
   function exerciceSeanceDepuisProgramme(ep) {
     return garderSepare({
       id: uid('es'), ordre: ep.ordre,
+      origine: ep.id,   // de quel exercice du programme il vient : deux homonymes se distinguent
       nom: ep.nom, slug: ep.slug || slug(ep.nom),
       aw: !!ep.aw, typeCharge: ep.typeCharge || 'kg',
       colonnes: colonnes(ep), cote: coteValide(ep.cote),
@@ -5434,7 +5448,7 @@
 
   function exerciceSeanceVierge(modele) {
     modele = modele || {};
-    return garderSepare({
+    var neuf = garderSepare({
       id: uid('es'), ordre: 0,
       nom: modele.nom || '', slug: slug(modele.nom || ''),
       aw: !!modele.aw, typeCharge: modele.typeCharge || 'kg',
@@ -5448,12 +5462,14 @@
       series: (modele.series && modele.series.length ? modele.series.map(serieSeanceVierge)
                                                      : [serieSeanceVierge()])
     }, modele);
+    if (modele.origine) neuf.origine = modele.origine;   // duplique en seance : meme origine
+    return neuf;
   }
 
   function seanceMuscu(prog) {
     var s = {
       id: uid('se'), type: 'muscu', date: aujourdHui(), heure: new Date().toISOString(),
-      programmeId: prog ? prog.id : null, programmeNom: prog ? prog.nom : null,
+      programmeId: prog ? prog.id : null, programmeNom: prog ? prog.nom || 'Sans nom' : null,
       dureeMin: null, rpeGlobal: null, note: '', douleurs: [], exercices: []
     };
     if (prog) s.exercices = renumeroter(prog.exercices.map(exerciceSeanceDepuisProgramme));
@@ -5594,10 +5610,11 @@
      C'est le compte du geste de MB : « je valide le nom qui a les exos a
      l'interieur ». */
   function compteJourneeRecup(etat, date) {
-    var def = routinesRecup(etat).length;
-    var faites = 0;
-    recupsDuJour(etat, date).forEach(function (s) { if (recupFaite(s)) faites += 1; });
-    return { faites: faites, total: def };
+    var l = routinesRecup(etat), faites = 0;
+    /* CELLES QUI EXISTENT : une journee dont la seance a ete supprimee reste au
+       Journal, mais « 1 / 1 faite » parlait d'une autre. */
+    l.forEach(function (r) { if (r && recupFaite(recupDuJour(etat, date, r.id))) faites += 1; });
+    return { faites: faites, total: l.length };
   }
 
   /* Un jour compte comme FAIT des qu'une ligne est validee : une routine a
@@ -5645,9 +5662,10 @@
      a bien ete faite. C'est aussi ce que lit `recupFaite`. */
   function compteRecup(se) {
     var total = 0, faits = 0;
-    (se && se.exercices || []).forEach(function (ex) {
+    /* DEUX BRAS, UN EXERCICE — fait quand les deux le sont. */
+    groupesBras(se && se.exercices || []).forEach(function (g) {
       total += 1;
-      if ((ex.series || []).some(function (s) { return s.faite; })) faits += 1;
+      if (g.every(function (ex) { return (ex.series || []).some(function (s) { return s.faite; }); })) faits += 1;
     });
     return { faits: faits, total: total };
   }
@@ -5888,7 +5906,7 @@
   /* ---------- OU CA LACHE ---------- */
   function sparringsDepuis(etat, depuisJours) {
     return (etat.seances || []).filter(function (se) {
-      return se && se.type === 'sparring' && (depuisJours == null || joursDepuis(se.date) <= depuisJours);
+      return se && se.type === 'sparring' && (depuisJours == null || joursDepuis(se.date) < depuisJours);
     });
   }
   /* Par bras : combien de tours perdus, combien disent ce qui a lache, et quoi. */
@@ -5913,7 +5931,7 @@
     if (!s) return null;
     var r = { nom: s.nom, series: 0, sansBras: 0 };
     seancesMuscuTriees(etat).forEach(function (se) {
-      if (depuisJours != null && joursDepuis(se.date) > depuisJours) return;
+      if (depuisJours != null && joursDepuis(se.date) >= depuisJours) return;
       (se.exercices || []).forEach(function (ex) {
         if (s.force ? forcesDeLExercice(ex).indexOf(s.force) < 0 : muscles(ex).indexOf(s.muscle) < 0) return;
         var n = (ex.series || []).filter(function (x) { return x.faite; }).length, c = cotesCouverts(ex.cote);
@@ -5988,7 +6006,7 @@
       return exerciceProgramme({
         nom: es.nom, aw: es.aw, typeCharge: es.typeCharge, colonnes: colonnes(es),
         cote: es.cote, separe: es.separe, prise: es.prise, muscles: muscles(es),
-        forces: es.forces, structures: es.structures, outils: es.outils,
+        forces: es.forces, structures: es.structures, outils: es.outils, reglages: es.reglages,
         consigne: es.consigne, reposSecondes: es.reposSecondes,
         series: (es.series || []).map(function (ss) {
           return { type: ss.type,
@@ -6151,7 +6169,7 @@
   }
 
   function reporterSeanceSurProgramme(etat, seance) {
-    var bilan = { possible: false, programme: null, exercices: 0,
+    var bilan = { possible: false, programme: null, exercices: 0, autreCharge: [],
                   series: 0, ignores: [], gardes: [], sansBras: [] };
     if (!etat || !seance || !seance.programmeId) return bilan;
 
@@ -6163,7 +6181,7 @@
     if (!prog) return bilan;
 
     bilan.possible = true;
-    bilan.programme = prog.nom;
+    bilan.programme = prog.nom || 'Sans nom';
 
     /* LE PROGRAMME MONTRE LA DERNIERE SEANCE, pas la derniere CORRIGEE. */
     var changes = [];
@@ -6200,11 +6218,18 @@
        portent le meme nom, et le rang les confondait des que l'ordre bougeait
        — la charge du droit serait allee au gauche. */
     var bProg = compte(prog.exercices, parBras), bSeance = compte(exos, parBras);
+    function cibles(l) {
+      return (l || []).map(function (x) {
+        return [x.type, x.repsCible, x.chargeCible, x.dureeCible].join('|');
+      }).join(';');
+    }
+    /* AVANT TOUT REPORT : la boucle change ces cibles au fur et a mesure. */
+    var signes = (prog.exercices || []).map(function (x) { return parBras(x) + '#' + cibles(x.series); });
 
     (prog.exercices || []).forEach(function (ep, i) {
       var c = parNom(ep), b = parBras(ep);
       if (refait(ep)) { bilan.gardes.push(nomAvecBras(ep)); return; }
-      var es = null;
+      var es = null, deLui = exos.filter(function (x) { return x.origine && x.origine === ep.id && parBras(x) === b; });
       if (nProg[c] === 1 && nSeance[c] === 1) {
         /* unique des deux cotes : le nom suffit, l'ordre n'importe pas */
         es = exos.filter(function (x) { return parNom(x) === c; })[0];
@@ -6212,8 +6237,24 @@
         if (autreBras(es.cote) && autreBras(es.cote) === ep.cote) es = null;
       } else if (bProg[b] === 1 && bSeance[b] === 1) {
         es = exos.filter(function (x) { return parBras(x) === b; })[0];
+      } else if (deLui.length) {
+        /* PAR SON ORIGINE, notee au depart de la seance : ni l'ordre, ni une serie
+           ajoutee, ni un second report ne la changent. Duplique, celui qui est rempli. */
+        es = deLui.filter(exerciceRempli)[0] || deLui[0];
+      } else if (bProg[b] > 1) {
+        /* HOMONYMES : le premier avec le premier, le second avec le second, et
+           seulement s'il y en a autant. Par le rang dans la seance, retirer un
+           autre exercice donnait au curl lourd les charges du curl leger. */
+        if (bProg[b] === bSeance[b]) {
+          var lequel = prog.exercices.slice(0, i).filter(function (x) { return parBras(x) === b; }).length;
+          es = exos.filter(function (x) { return parBras(x) === b; })[lequel];
+        } else if (signes.filter(function (x) { return x === signes[i]; }).length === 1) {
+          /* L'UN DES DEUX DUPLIQUE OU RETIRE en seance : l'exercice y garde les cibles
+             copiees au depart, et elles suffisent a le reconnaitre. */
+          es = exos.filter(function (x) { return parBras(x) + '#' + cibles(x.series) === signes[i]; })[0];
+        }
       } else if (exos[i] && parBras(exos[i]) === b) {
-        /* homonymes, ou nom absent : le rang, et seulement s'il concorde */
+        /* duplique en seance, ou nom absent : le rang, et seulement s'il concorde */
         es = exos[i];
       }
       if (!es) {
@@ -6227,6 +6268,17 @@
         else bilan.ignores.push(nomAvecBras(ep));
         return;
       }
+      /* RIEN N'Y A ETE NOTE : le programme garde ses cibles, meme changees depuis le
+         depart de la seance. Il revenait a l'ancienne charge, « mis a jour ». */
+      if (!exerciceRempli(es)) return;
+      /* UNE AUTRE UNITE N'EST PAS UNE CIBLE : « rouge », la machine etant prise,
+         effacait 60 kg. On le dit, et le programme ne bouge pas. */
+      if ((es.typeCharge || 'kg') !== (ep.typeCharge || 'kg')) { bilan.autreCharge.push(nomAvecBras(ep)); return; }
+      /* LES COLONNES SUIVENT, elles : passe en duree, l'exercice redemandait des reps
+         la fois d'apres. Les deux bras ensemble, sinon ils se separeraient. */
+      var paireP = groupesBras(prog.exercices).filter(function (g) { return g.indexOf(ep) >= 0; })[0] || [ep];
+      var forme = colonnes(es).join() !== colonnes(ep).join() && !paireP.some(refait);   // l'autre bras, refait depuis, est garde
+      if (forme) paireP.forEach(function (y) { y.colonnes = colonnes(es); });
       var avant = JSON.stringify(ep.series || []);
       /* LES SERIES DE LA SEANCE FONT FOI, y compris leur NOMBRE : en
          ajouter une pendant la seance, c'est decider que le programme en
@@ -6244,12 +6296,7 @@
          refermee sans rien saisir ne doit pas annoncer un report. Les
          `id` des series etant neufs a chaque fois, on compare les seules
          cibles. */
-      function cibles(l) {
-        return (l || []).map(function (x) {
-          return [x.type, x.repsCible, x.chargeCible, x.dureeCible].join('|');
-        }).join(';');
-      }
-      if (cibles(JSON.parse(avant)) !== cibles(ep.series)) {
+      if (forme || cibles(JSON.parse(avant)) !== cibles(ep.series)) {
         /* DEUX BRAS, UN EXERCICE : une paire annoncait « 2 exercices mis a jour ». */
         var paire = groupesBras(prog.exercices).filter(function (g) { return g.indexOf(ep) >= 0; })[0] || [ep];
         if (!paire.some(function (y) { return changes.indexOf(y) >= 0; })) bilan.exercices += 1;
@@ -6374,6 +6421,22 @@
           var t = ch * rp;
           r.tonnage += t;
           if (ex.aw) r.tonnageAw += t; else r.tonnageGeneral += t;
+        } else if (tc.id === 'poids_corps' && rp != null) {
+          /* ---- LE POIDS DU CORPS A SA PROPRE CASE ----
+
+             Il tombait dans `seriesNonChiffrees`, avec le gripper et
+             l'élastique, et la phrase disait « comptées en séries, pas en
+             kilos ». Ce n'est plus vrai de lui : on connaît son poids, donc
+             on connaît ses kilos.
+
+             LE LEST S'AJOUTE AU POIDS, et une case vide vaut zéro lest —
+             c'est ce que la colonne « Lest » veut dire.
+
+             SANS PESEE ANTERIEURE, on compte la SERIE sans lui donner de
+             kilos. Inventer un poids serait pire que n'en afficher aucun,
+             et la phrase dira pourquoi. */
+          r.seriesPoidsCorps += 1;
+          if (pdc != null) r.tonnagePoidsCorps += (pdc + (ch || 0)) * rp;
         } else if (!aCharge || !aReps) {
           /* Le tonnage est charge × reps : sans les deux colonnes, il n'y a
              rien à multiplier, et ce n'est PAS une saisie manquante. Une série
@@ -6391,22 +6454,6 @@
             else if (!aReps && ch != null) r.seriesChargeSeule += 1;
             else r.seriesRienDeSaisi += 1;
           }
-        } else if (tc.id === 'poids_corps' && rp != null) {
-          /* ---- LE POIDS DU CORPS A SA PROPRE CASE ----
-
-             Il tombait dans `seriesNonChiffrees`, avec le gripper et
-             l'élastique, et la phrase disait « comptées en séries, pas en
-             kilos ». Ce n'est plus vrai de lui : on connaît son poids, donc
-             on connaît ses kilos.
-
-             LE LEST S'AJOUTE AU POIDS, et une case vide vaut zéro lest —
-             c'est ce que la colonne « Lest » veut dire.
-
-             SANS PESEE ANTERIEURE, on compte la SERIE sans lui donner de
-             kilos. Inventer un poids serait pire que n'en afficher aucun,
-             et la phrase dira pourquoi. */
-          r.seriesPoidsCorps += 1;
-          if (pdc != null) r.tonnagePoidsCorps += (pdc + (ch || 0)) * rp;
         } else if (!tc.tonnage || (cTxt && ch == null)) {
           /* N3, une bande rouge : la charge N'EST PAS un nombre, et ce n'est
              pas un défaut de saisie. */
@@ -6531,7 +6578,7 @@
     var vus = { tenue: {}, dynamique: {} };
 
     seancesMuscuTriees(etat).forEach(function (se) {
-      if (depuisJours != null && joursDepuis(se.date) > depuisJours) return;
+      if (depuisJours != null && joursDepuis(se.date) >= depuisJours) return;
       (se.exercices || []).forEach(function (ex) {
         var faites = (ex.series || []).filter(function (x) { return x.faite; });
         if (!faites.length) return;
@@ -6609,17 +6656,26 @@
      une fois ou le cote n'etait pas note, ou les deux bras ensemble ; et en
      dernier l'autre bras. Tout ce qui n'est pas le meme cote le DIT
      (`autreCote`), sinon la valeur passerait pour la sienne. */
-  function dernierePerf(etat, exoSlug, type, rangDansType, exclureSeanceId, cote) {
+  /* `ici` (facultatif) : { seance, exo } — l'exercice qu'on a sous les yeux. En
+     corrigeant lundi, on ne lit pas mercredi ; et le SECOND « Curl » de la seance
+     lit le second de la fois d'avant, pas le premier. */
+  function dernierePerf(etat, exoSlug, type, rangDansType, exclureSeanceId, cote, ici) {
     if (!exoSlug) return null;
-    var voulu = coteValide(cote), trouve = [null, null, null];
+    var voulu = coteValide(cote), trouve = [null, null, null], la = ici && ici.seance, passage = 0;
+    function apres(se) { return !!la && (se.date > la.date || (se.date === la.date && String(se.heure || '') > String(la.heure || ''))); }
+    if (la) passage = Math.max(0, (la.exercices || []).filter(function (x) { return x.slug === exoSlug && coteValide(x.cote) === voulu; }).indexOf(ici.exo));
     seancesMuscuTriees(etat).forEach(function (se) {
-      if (se.id === exclureSeanceId || trouve[0]) return;
+      if (se.id === exclureSeanceId || trouve[0] || apres(se)) return;
+      var par = [[], [], []];
       (se.exercices || []).forEach(function (ex) {
-        if (ex.slug !== exoSlug || !exerciceRempli(ex)) return;
+        if (ex.slug !== exoSlug) return;
         var c = coteValide(ex.cote);
-        var rang = !voulu || c === voulu ? 0
-                 : (!c || c === 'deux' || voulu === 'deux' ? 1 : 2);
-        if (!trouve[rang]) trouve[rang] = { se: se, ex: ex, cote: c };
+        par[!voulu || c === voulu ? 0 : (!c || c === 'deux' || voulu === 'deux' ? 1 : 2)].push(ex);
+      });
+      par.forEach(function (l, rang) {
+        if (trouve[rang]) return;
+        var ex = l[passage] && exerciceRempli(l[passage]) ? l[passage] : l.filter(exerciceRempli)[0];
+        if (ex) trouve[rang] = { se: se, ex: ex, cote: coteValide(ex.cote) };
       });
     });
     var t = trouve[0] || trouve[1] || trouve[2];
@@ -6775,7 +6831,7 @@
     var c = {}, parCote = {}, total = 0;
     STRUCTURES.forEach(function (s) { c[s.id] = 0; });
     seancesMuscuTriees(etat).forEach(function (se) {
-      if (depuisJours != null && joursDepuis(se.date) > depuisJours) return;
+      if (depuisJours != null && joursDepuis(se.date) >= depuisJours) return;
       (se.exercices || []).forEach(function (ex) {
         var n = (ex.series || []).filter(function (s) { return s.faite; }).length;
         if (!n) return;
@@ -6823,7 +6879,7 @@
 
     (etat.seances || []).forEach(function (se) {
       if (!se || (se.type !== 'muscu' && !(avecRecup && se.type === 'recup'))) return;
-      if (depuisJours != null && joursDepuis(se.date) > depuisJours) return;
+      if (depuisJours != null && joursDepuis(se.date) >= depuisJours) return;
       (se.exercices || []).forEach(function (ex) {
         var n = (ex.series || []).filter(function (s) { return s.faite; }).length;
         if (!n) return;
@@ -6862,7 +6918,7 @@
 
     (etat.seances || []).forEach(function (se) {
       if (!se || (se.type !== 'muscu' && se.type !== 'recup')) return;
-      if (depuisJours != null && joursDepuis(se.date) > depuisJours) return;
+      if (depuisJours != null && joursDepuis(se.date) >= depuisJours) return;
       (se.exercices || []).forEach(function (ex) {
         var n = (ex.series || []).filter(function (s) { return s.faite; }).length;
         if (!n) return;
@@ -6893,13 +6949,16 @@
     FORCES.forEach(function (f) { par[f.id] = { force: f.id, nom: f.nom, series: 0, parMuscle: {} }; });
 
     (etat.seances || []).forEach(function (se) {
-      if (!se || (se.type !== 'muscu' && se.type !== 'recup')) return;
-      if (depuisJours != null && joursDepuis(se.date) > depuisJours) return;
+      /* LA MUSCULATION SEULE, comme l'annonce l'onglet ; et le mouvement lu dans le
+         NOM compte aussi, comme dans « Ton style » : deux blocs du meme ecran se
+         contredisaient. */
+      if (!se || se.type !== 'muscu') return;
+      if (depuisJours != null && joursDepuis(se.date) >= depuisJours) return;
       (se.exercices || []).forEach(function (ex) {
         var n = (ex.series || []).filter(function (s) { return s.faite; }).length;
         if (!n) return;
         var l = muscles(ex);
-        (ex.forces || []).forEach(function (f) {
+        forcesDeLExercice(ex).forEach(function (f) {
           if (!par[f]) return;
           par[f].series += n;
           l.forEach(function (id) {
@@ -6915,20 +6974,35 @@
   /* Ce qui tire sur l'epicondyle medial — la masse flexo-pronatrice — et sur
      l'epicondyle lateral. C'est le lien direct entre la carte et la douleur
      qu'on suit, et il ne demande aucune saisie de plus. */
+  /* DES SERIES, comptees UNE fois des qu'un muscle de l'exercice convient. */
+  function seriesTouchant(etat, depuisJours, avecRecup, test) {
+    var n = 0;
+    (etat.seances || []).forEach(function (se) {
+      if (!se || (se.type !== 'muscu' && !(avecRecup && se.type === 'recup'))) return;
+      if (depuisJours != null && joursDepuis(se.date) >= depuisJours) return;
+      (se.exercices || []).forEach(function (ex) {
+        if (!muscles(ex).some(function (id) { var m = muscle(id); return !!m && test(m); })) return;
+        n += (ex.series || []).filter(function (s) { return s.faite; }).length;
+      });
+    });
+    return n;
+  }
   function chargeEpicondyle(etat, depuisJours) {
     /* AVEC LA RECUP, explicitement. Ce compte n'est pas du travail, c'est
        ce qui a tire sur le tendon — et cent repetitions d'elastique tirent.
        `chargeParMuscle` l'a exclue par defaut le 28/10 parce qu'elle vit
        sous « Seances » ; ici le perimetre est la DOULEUR, pas l'onglet. */
     var c = chargeParMuscle(etat, depuisJours, true);
-    var medial = 0, lateral = 0, nomsM = [], nomsL = [];
+    var nomsM = [], nomsL = [];
     MUSCLES.forEach(function (m) {
       var n = c.parMuscle[m.id] || 0;
       if (!n) return;
-      if (m.medial) { medial += n; nomsM.push(m.nom); }
-      if (m.lateral) { lateral += n; nomsL.push(m.nom); }
+      if (m.medial) nomsM.push(m.nom);
+      if (m.lateral) nomsL.push(m.nom);
     });
-    return { medial: medial, lateral: lateral, musclesMedial: nomsM, musclesLateral: nomsL };
+    return { medial: seriesTouchant(etat, depuisJours, true, function (m) { return m.medial; }),
+             lateral: seriesTouchant(etat, depuisJours, true, function (m) { return m.lateral; }),
+             musclesMedial: nomsM, musclesLateral: nomsL };
   }
 
   /* Ce qui a charge un cote donne d'une structure, dans une liste de seances.
@@ -6966,8 +7040,8 @@
 
      Le seuil etait juste ; le carnet ne le savait pas. */
   function zoneDelai(jours) {
-    if (jours < 2) return 'chaud';   // < 48 h
-    if (jours < 3) return 'tiede';   // 48–72 h
+    if (jours < 2) return 'chaud';   // aujourd'hui ou hier
+    if (jours < 3) return 'tiede';   // avant-hier : entre un et trois jours pleins
     return 'froid';
   }
 
@@ -7009,9 +7083,11 @@
      Un seul par (jour, zone, cote) : repondre deux fois corrige, n'empile pas. */
 
   function relevesTries(etat) {
-    return ((etat && etat.releves) || []).slice().sort(function (a, b) {
-      return String(b.date).localeCompare(String(a.date));
-    });
+    /* Du plus recent au plus ancien, EX AEQUO COMPRIS : l'heure, puis l'ordre. */
+    return ((etat && etat.releves) || []).map(function (r, i) { return [r, i]; }).sort(function (a, b) {
+      return String(b[0].date).localeCompare(String(a[0].date))
+          || String(b[0].heure || '').localeCompare(String(a[0].heure || '')) || b[1] - a[1];
+    }).map(function (x) { return x[0]; });
   }
 
   /* UNE DOULEUR NOTEE SANS SEANCE est un releve `libre`, avec ce que la reponse
@@ -7033,6 +7109,7 @@
     if (!x) return r;
     if (x.libre) r.libre = true;
     if (nomDans(MOMENTS, x.quand)) r.quand = x.quand;
+    if (typeof x.heure === 'string' && x.heure) r.heure = x.heure;
     var s = (Array.isArray(x.signes) ? x.signes : []).filter(function (y) { return nomDans(SIGNES, y); });
     if (s.length) r.signes = s;
     if (nomDans(GENES, x.gene)) r.gene = x.gene;
@@ -7067,6 +7144,7 @@
     var neuf = { id: uid('rl'), date: date, zone: zone, cote: c,
                  intensite: (typeof intensite === 'number' && isFinite(intensite))
                             ? Math.min(10, Math.max(0, Math.round(intensite))) : null };
+    if (date === aujourdHui()) neuf.heure = new Date().toISOString();
     /* LE MEME ID : sinon une fusion ramene la reponse corrigee a cote de la bonne. */
     if (ancien) neuf.id = ancien.id;
     etat.releves.push(neuf);
@@ -7079,9 +7157,13 @@
      signes. `id` : celle qu'on corrige, sur place. */
   function noterDouleur(etat, d, id) {
     if (!etat.releves) etat.releves = [];
+    /* A QUELLE HEURE : deux douleurs du meme jour se lisaient a l'envers, et « en
+       baisse de 4 » s'affichait pour un coude qui montait. */
+    var vieux = id && etat.releves.filter(function (y) { return y.id === id; })[0];
+    var heure = vieux && vieux.date === d.date ? vieux.heure : d.date === aujourdHui() ? new Date().toISOString() : '';
     var i = d.intensite, r = completerReleve({ id: id || uid('rl'), date: d.date, zone: d.zone, cote: coteValide(d.cote),
       intensite: (typeof i === 'number' && isFinite(i)) ? Math.min(10, Math.max(0, Math.round(i))) : null },
-      { libre: true, quand: d.quand, signes: d.signes, gene: d.gene });
+      { libre: true, quand: d.quand, signes: d.signes, gene: d.gene, heure: heure });
     for (var k = 0; k < etat.releves.length; k++) {
       if (id && etat.releves[k].id === id) { etat.releves[k] = r; return r; }
     }
@@ -7148,7 +7230,7 @@
     toutesSeancesTriees(etat).forEach(function (se) {
       if (!dedans(se.date)) return;
       zonesVives(se.douleurs).forEach(function (d) {
-        if (memeEndroit(b, d.zone, d.cote)) r.points.push({ date: se.date, intensite: d.intensite });
+        if (memeEndroit(b, d.zone, d.cote)) r.points.push({ date: se.date, heure: se.heure || '', intensite: d.intensite });
         else if (ecartee(d.zone, d.cote)) r.sansBras += 1;
       });
     });
@@ -7156,14 +7238,14 @@
     relevesTries(etat).slice().reverse().forEach(function (x) {
       if (!dedans(x.date)) return;
       if (!memeEndroit(b, x.zone, x.cote)) { if (ecartee(x.zone, x.cote)) r.sansBras += 1; return; }
-      r.points.push({ date: x.date, intensite: x.intensite });
+      r.points.push({ date: x.date, heure: x.heure || '', intensite: x.intensite });
       (x.signes || []).forEach(function (s) {
         if (!signes[s]) signes[s] = { nom: nomDans(SIGNES, s), fois: 0, premiere: x.date, derniere: x.date };
         signes[s].fois += 1; signes[s].derniere = x.date;
       });
       if (x.gene) genes[semaineDe(x.date)] = nomDans(GENES, x.gene);
     });
-    r.points.sort(function (x, y) { return x.date.localeCompare(y.date); });
+    r.points.sort(function (x, y) { return x.date.localeCompare(y.date) || String(x.heure).localeCompare(String(y.heure)); });
     r.signes = SIGNES.filter(function (s) { return signes[s.id]; }).map(function (s) { return signes[s.id]; });
     r.genes = Object.keys(genes).sort().reverse().map(function (s) { return { semaine: s, nom: genes[s] }; });
     r.avant = blessuresTriees(etat).filter(function (x) {
@@ -7371,7 +7453,7 @@
       zonesVives(se.douleurs).forEach(function (d) {
         if (d.zone !== zone) return;
         if (filtreCote && coteValide(d.cote) !== filtreCote) return;
-        l.push({ date: se.date, intensite: d.intensite, cote: d.cote, type: se.type,
+        l.push({ date: se.date, heure: se.heure || '', intensite: d.intensite, cote: d.cote, type: se.type,
                  quoi: se.type === 'sparring' ? 'sparring'
                      : se.type === 'recup' ? 'récupération'
                      : (se.programmeNom || 'séance libre') });
@@ -7380,10 +7462,10 @@
     relevesTries(etat).forEach(function (r) {
       if (r.zone !== zone) return;
       if (filtreCote && r.cote !== filtreCote) return;
-      l.push({ date: r.date, intensite: r.intensite, cote: r.cote, type: 'releve',
+      l.push({ date: r.date, heure: r.heure || '', intensite: r.intensite, cote: r.cote, type: 'releve',
                quoi: 'relevé du jour' });
     });
-    l.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
+    l.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)) || String(b.heure).localeCompare(String(a.heure)); });
     l.reverse();
     return nbMax ? l.slice(-nbMax) : l;
   }
@@ -7397,7 +7479,7 @@
      porte sur le lendemain, pas sur l'instant. */
   function questions24h(etat, aujourdHuiIso) {
     var auj = aujourdHuiIso || aujourdHui();
-    var derniers = {}, repondu = {};
+    var derniers = {}, repondu = {}, heures = {};
 
     function cle(zone, cote) { return zone + '|' + (cote || COTE_INCONNU); }
 
@@ -7409,6 +7491,7 @@
         if (!derniers[k] || derniers[k].date < se.date) {
           derniers[k] = { zone: d.zone, cote: d.cote || null, date: se.date,
                           intensite: d.intensite, jours: j };
+          heures[k] = se.heure || '';
         }
       });
     });
@@ -7418,15 +7501,25 @@
       var k = cle(r.zone, r.cote);
       if (j === 0) { if (repondAuLendemain(r)) repondu[k] = true; return; }
       if (j < 1 || j > 2) return;
-      if (!derniers[k] || derniers[k].date < r.date) {
+      if (!derniers[k] || derniers[k].date < r.date
+          || (derniers[k].date === r.date && String(heures[k] || '') < String(r.heure || ''))) {
         derniers[k] = { zone: r.zone, cote: r.cote, date: r.date,
                         intensite: r.intensite, jours: j };
+        heures[k] = r.heure || '';
       }
     });
 
     var sortie = [];
     Object.keys(derniers).forEach(function (k) {
       if (repondu[k]) return;
+      /* BRAS PAS NOTE hier, precise en repondant : c'est la meme douleur, la question
+         restait posee. Sauf si ce bras avait deja la sienne ce jour-la. */
+      var d = derniers[k];
+      if (!d.cote && relevesTries(etat).some(function (r) {
+        var x = derniers[cle(r.zone, r.cote)];
+        return r.zone === d.zone && r.cote && r.date > d.date && r.date <= auj && repondAuLendemain(r)
+          && !(x && x.date <= d.date);
+      })) return;
       sortie.push(derniers[k]);
     });
     sortie.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
@@ -7950,7 +8043,7 @@
     var c = {}, total = 0;
     FORCES.forEach(function (f) { c[f.id] = 0; });
     seancesMuscuTriees(etat).forEach(function (se) {
-      if (depuisJours != null && joursDepuis(se.date) > depuisJours) return;
+      if (depuisJours != null && joursDepuis(se.date) >= depuisJours) return;
       (se.exercices || []).forEach(function (ex) {
         var n = (ex.series || []).filter(function (s) { return s.faite; }).length;
         if (!n) return;
@@ -7978,22 +8071,24 @@
      « le carnet ne sait pas » et « le carnet perd » : la premiere se dit,
      la seconde ne se voit jamais. */
   function repartitionStyles(etat, depuisJours) {
-    var parStyle = {}, parForce = {}, partage = {}, total = 0;
+    var parStyle = {}, parForce = {}, partage = {}, total = 0, series = 0;
     var exclusives = stylesParForce();
     STYLES_AW.forEach(function (st) { parStyle[st.id] = 0; });
     FORCES.forEach(function (f) { parForce[f.id] = 0; });
 
     seancesMuscuTriees(etat).forEach(function (se) {
-      if (depuisJours != null && joursDepuis(se.date) > depuisJours) return;
+      if (depuisJours != null && joursDepuis(se.date) >= depuisJours) return;
       (se.exercices || []).forEach(function (ex) {
         var n = (ex.series || []).filter(function (s) { return s.faite; }).length;
         if (!n) return;
+        var vus = {}, lu = false;   // une serie compte UNE fois par style
         forcesDeLExercice(ex).forEach(function (f) {
           /* L'UN DES SIX, et c'est la seule garde : `parForce` est
              pre-rempli depuis FORCES, donc `!= null` veut dire « c'est un
              mouvement du carnet ». La garde d'avant, `!exclusives[f]`,
              jetait aussi ceux que personne ne porte. */
           if (parForce[f] == null) return;
+          if (!lu) { lu = true; series += n; }
           /* LE DETAIL PAR MOUVEMENT REMONTE ICI le 2026-10-28. Le bloc
              « Mouvements » a ete retire — MB : « tu peux egalement enlever
              Mouvements je pense ? Ce dernier est proche de Ton Style
@@ -8013,13 +8108,13 @@
             return;
           }
           STYLES_AW.forEach(function (st) {
-            if (st.forces.indexOf(f) >= 0) parStyle[st.id] += n;
+            if (st.forces.indexOf(f) >= 0 && !vus[st.id]) { vus[st.id] = true; parStyle[st.id] += n; }
           });
         });
       });
     });
     return { parStyle: parStyle, parForce: parForce, partage: partage,
-             total: total };
+             total: total, series: series };
   }
 
   /* Le style DECLARE sur les sparrings. Rien n'est deduit ici : c'est une
@@ -8029,7 +8124,7 @@
     STYLES.forEach(function (st) { c[st.id] = 0; });
     (etat.seances || []).forEach(function (se) {
       if (!se || se.type !== 'sparring') return;
-      if (depuisJours != null && joursDepuis(se.date) > depuisJours) return;
+      if (depuisJours != null && joursDepuis(se.date) >= depuisJours) return;
       /* CEUX DES TOURS AUSSI, une fois par sparring : « zéro en toproll » se
          lisait a cote de tours tires en toproll. */
       var l = [se.style].concat(toursDe(se).map(function (t) { return t.style; })).filter(function (x, i, t) {
@@ -8051,7 +8146,7 @@
     var vus = {};
     (etat.seances || []).forEach(function (se) {
       if (!se || se.type !== 'sparring') return;
-      if (depuisJours != null && joursDepuis(se.date) > depuisJours) return;
+      if (depuisJours != null && joursDepuis(se.date) >= depuisJours) return;
       r.seances += 1;
       r.rounds += roundsDuSparring(se);
       r.minutes += Number(se.dureeMin) || 0;
@@ -8061,9 +8156,13 @@
       var bras = cotesDuSparring(se);
       if (bras.indexOf('droit') >= 0) r.droite += 1;
       if (bras.indexOf('gauche') >= 0) r.gauche += 1;
-      if ((se.douleurs || []).length) r.avecDouleur += 1;
+      if (zonesVives(se.douleurs).length) r.avecDouleur += 1;   // « Aucune » n'en est pas une
+      /* « 90 kg » n'est pas quelqu'un — sauf s'il est nomme dans un tour. */
+      var desTours = toursDe(se).map(function (x) { return clePersonne(x.avec || ''); });
       partenairesDuSparring(se).forEach(function (p) {
-        if (p && !vus[clePersonne(p)]) { vus[clePersonne(p)] = 1; r.partenaires.push(p); }
+        var c = clePersonne(p || '');
+        if (!c || (!estUnNom(sansParenthese(p)) && desTours.indexOf(c) < 0)) return;
+        if (!vus[c]) { vus[c] = 1; r.partenaires.push(p); }
       });
     });
     return r;
@@ -8146,7 +8245,7 @@
   function seriesAW(etat, depuisJours) {
     var n = 0;
     seancesMuscuTriees(etat).forEach(function (se) {
-      if (depuisJours != null && joursDepuis(se.date) > depuisJours) return;
+      if (depuisJours != null && joursDepuis(se.date) >= depuisJours) return;
       (se.exercices || []).forEach(function (ex) {
         if (!ex || !ex.aw) return;
         n += (ex.series || []).filter(function (x) { return x.faite; }).length;
@@ -8215,15 +8314,18 @@
        creates an imbalance that leads to elbow pain. » — TAWF.
        Le mot est « only » : on ne se declenche que sur un ZERO. */
     var c = chargeParMuscle(etat, depuisJours);
-    var flech = c.parRegion.avant_bras_av || 0;
-    var ext = c.parRegion.avant_bras_ar || 0;
+    /* DES SERIES, pas des series fois des muscles : quatre series de wrist curl en
+       annonçaient seize. Et ce sont les EXTENSEURS qu'on cherche : un curl biceps
+       charge le brachio-radial, dans la meme region, et eteignait l'alerte. */
+    var flech = seriesTouchant(etat, depuisJours, false, function (m) { return m.groupe === 'avant_bras_av'; });
+    var ext = EXTENSEURS_POIGNET.reduce(function (n, id) { return n + (c.parMuscle[id] || 0); }, 0);
     if (flech > 0 && ext === 0) {
       out.push({
         id: 'extenseurs',
         genre: 'lacune',
         titre: 'Aucun extenseur du poignet',
         texte: flech + ' série' + (flech > 1 ? 's' : '') + ' sur l’avant-bras '
-             + 'antérieur, et ZÉRO sur le postérieur.',
+             + 'antérieur, et ZÉRO sur les extenseurs du poignet.',
         dit: 'Don’t skip the wrist extensors. Training only the flexing side '
            + 'creates an imbalance that leads to elbow pain.',
         source: SOURCES_REMARQUE.tawf,
@@ -8242,7 +8344,7 @@
        `seance.douleurs`, et `zonesVives` ecarte « aucune ». */
     var douleursMediales = 0;
     momentsDouleur(etat).forEach(function (se) {
-      if (depuisJours != null && joursDepuis(se.date) > depuisJours) return;
+      if (depuisJours != null && joursDepuis(se.date) >= depuisJours) return;
       var touche = se.douleurs.some(function (d) {
         return d.zone === 'coude_medial';
       });
@@ -8306,7 +8408,7 @@
         genre: 'positive',
         titre: 'Ton accent : le ' + dominant.nom.toLowerCase(),
         texte: meilleur + ' série' + (meilleur > 1 ? 's' : '')
-             + ' sur ' + rep.total + ' le portent. Voici ce que ton '
+             + ' sur ' + rep.series + ' le portent. Voici ce que ton '
              + 'dictionnaire propose pour le nourrir.',
         dit: dominant.dit,
         /* LA PAGE TECHNIQUES, d'ou sort `dit` — pas la page entrainement. */
@@ -8442,7 +8544,7 @@
     var parStyle = dec.parStyle || {};
     var joues = STYLES_AW.filter(function (st) { return (parStyle[st.id] || 0) > 0; });
     var muets = STYLES_AW.filter(function (st) { return !(parStyle[st.id] || 0); });
-    if (joues.length === 1 && muets.length && dec.total > 1) {
+    if (joues.length === 1 && muets.length && dec.total > 1 && !(dec.parStyle || {}).mixte) {
       var seul = joues[0];
       out.push({
         id: 'un-seul-style',

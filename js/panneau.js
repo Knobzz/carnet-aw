@@ -43,6 +43,7 @@
       document.removeEventListener('keydown', esc);
       if (pan.parentNode) pan.parentNode.removeChild(pan);
       if (auxFermer) auxFermer();
+      document.dispatchEvent(new CustomEvent('panneau-ferme'));
     }
     function fermer() {
       if (ferme) return;
@@ -383,6 +384,7 @@
          remplissage à côté aurait donné deux comportements pour un même
          geste — le défaut déjà payé sur les colonnes, puis sur la
          recherche. */
+      var colonnesAvantFiche = null;
       function prendre(it) {
         /* LES ETAGES SUIVENT CE QU'ON VIENT DE CHOISIR — correctif du
            10/11, et il ferme DEUX constats de MB d'un coup.
@@ -412,6 +414,20 @@
            et « non renseigné » le reste. */
         if (it.duDictionnaire) {
           exo.muscles = A.m.muscles(it);
+          /* UNE TENUE ARRIVE EN SECONDES, a l'ajout seulement. Choisir ensuite une
+             autre fiche rend les colonnes d'avant. */
+          if (options.neuf) {
+            var cols = A.m.colonnes(it);
+            if (cols.join() !== A.m.colonnes({}).join()) {
+              if (!colonnesAvantFiche) colonnesAvantFiche = A.m.colonnes(exo);
+              exo.colonnes = cols;
+              rafraichirColonnes();
+            } else if (colonnesAvantFiche) {
+              exo.colonnes = colonnesAvantFiche;
+              colonnesAvantFiche = null;
+              rafraichirColonnes();
+            }
+          }
           rafraichirMuscles();
           /* LE RENDU, PAS SEULEMENT L'ETAT : `majFicheOuverte` change ce
              que l'ecran DOIT montrer, il ne le montre pas. */
@@ -429,6 +445,9 @@
         exo.prise = A.m.priseValide(it.prise);
         exo.forces = (it.forces || []).slice();
         exo.outils = (it.outils || []).slice();
+        /* LE REGLAGE SUIT SON OUTIL, en copie : celui du catalogue ne bouge pas. */
+        exo.reglages = {};
+        Object.keys(it.reglages || {}).forEach(function (k) { exo.reglages[k] = it.reglages[k]; });
         exo.structures = (it.structures || []).slice();
         btAw.setAttribute('aria-pressed', exo.aw ? 'true' : 'false');
         selCharge.value = exo.typeCharge;
@@ -437,6 +456,7 @@
         rafraichirMuscles();
         if (selForces) rafraichirForces();
         rafraichirOutils();
+        rafraichirReglages();
         rafraichirStructures();
         /* APRES `exo.outils`, ET C'EST POURQUOI CE N'EST PAS EN TETE :
            cette branche REMPLACE les outils de l'exercice, et l'etage 3
@@ -743,12 +763,13 @@
           if (ouverts[g.cat] || dedans.length) d.setAttribute('open', '');
           d.addEventListener('toggle', function () { ouverts[g.cat] = d.open; });
           var sm = h('summary', { class: 'equip-cat',
-            style: 'cursor:pointer;list-style:revert' });
+            style: 'list-style:none' });
           sm.appendChild(document.createTextNode(g.cat));
           if (dedans.length) {
             sm.appendChild(h('span', { class: 'equip-compte',
               style: 'margin-left:6px', text: String(dedans.length) }));
           }
+          sm.appendChild(h('span', { class: 'equip-chevron', style: 'margin-left:auto', 'aria-hidden': 'true', text: '▾' }));
           d.appendChild(sm);
           if (libres.length) {
             var pc = h('div', { class: 'puces' });
@@ -781,7 +802,7 @@
           var def = A.m.materielDeSalle(base);
           if (!def || !def.reglages) return;
           var courant = x.indexOf(' · ') > 0 ? x.split(' · ')[1] : null;
-          zoneVariantes.appendChild(h('div', { class: 'equip-cat',
+          zoneVariantes.appendChild(h('div', { class: 'item-resume', style: 'margin:8px 2px 3px',
             text: base + ' — réglage' }));
           var pr = h('div', { class: 'puces' });
           def.reglages.forEach(function (v) {
@@ -1298,7 +1319,12 @@
                description sur titangrip.de, les deux fiches ouvertes. */
             var mus = A.m.musclesDuReglagePropose
                     ? A.m.musclesDuReglagePropose(nomOutil, nom) : [];
-            A.m.majReglageOutil(etat(), nomOutil, nom, mus);
+            /* TAPE A L'INSTANT, l'outil n'est pas encore au catalogue : on le cree,
+               comme `boutonReglage`. S'il emprunte les reglages d'un autre, c'est
+               cet autre qui recoit celui-ci. */
+            var porteur = A.m.outilPorteurDeReglages(etat(), nomOutil)
+                       || A.m.majCatalogueOutils(etat(), nomOutil, '');
+            if (porteur) A.m.majReglageOutil(etat(), porteur.nom, nom, mus);
             A.m.poserReglage(exo, nomOutil, nom);
             /* `neufs` est DECLARE ICI et non dans le `if` : il est lu plus
                bas pour composer le message, et un `var` interne au bloc
@@ -1319,6 +1345,7 @@
             if (dits.length) A.ui.toast(dits.join(' · ') + ' — « ' + nom + ' »');
             A.store.sauver(true);
             rafraichirReglages();
+            majEquip();
             rafraichirMuscles();
             majAideMuscles();
           }

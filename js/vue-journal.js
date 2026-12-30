@@ -20,7 +20,7 @@
       var v = A.m.volumeSeance(se, pePdc ? pePdc.poids : null);
 
       var dureeAffichee = se.dureeMin != null ? se.dureeMin : A.m.dureeReelle(se);
-      var mesuree = se.dureeMin == null && dureeAffichee != null;
+      var mesuree = (se.dureeMin == null || se.dureeMesuree) && dureeAffichee != null;
       c.appendChild(h('div', { class: 'item-resume', style: 'margin:-4px 0 10px',
         text: A.m.jourSemaine(se.date) + (se.programmeNom ? ' · ' + se.programmeNom : ' · séance libre')
             + (dureeAffichee != null ? ' · ' + dureeAffichee + ' min' + (mesuree ? ' (mesurée)' : '') : '')
@@ -214,14 +214,14 @@
       function fait(ex) {
         var faites = (ex.series || []).filter(function (s) { return s.faite; });
         return faites.length
-          ? faites.map(function (s) { return A.m.texteSerie(ex, s, true); }).join('  ')
+          ? faites.map(function (s) { return A.m.texteSerie(ex, s, true).replace(/ /g, '\u00a0'); }).join('  ')
           : 'non validé';
       }
       lignes.appendChild(h('div', { class: 'item-ligne' },
-        h('b', { text: g[0].nom }),
-        deux ? h('span', { class: 'deux-bras' }, A.m.gaucheDAbord(g).map(function (x) {
+        h('b', { text: g[0].nom + (!deux && g[0].cote ? ' ' + A.m.courtCote(g[0].cote) : '') }),
+        deux ? h('span', { class: 'deux-bras series-dites' }, A.m.gaucheDAbord(g).map(function (x) {
           return h('span', { text: A.m.courtCote(x.cote) + '  ' + fait(x) });
-        })) : h('span', { text: fait(g[0]) })));
+        })) : h('span', { class: 'series-dites', text: fait(g[0]) })));
     });
     if (groupes.length > 4) {
       lignes.appendChild(h('div', { class: 'item-ligne' },
@@ -313,13 +313,7 @@
               + (cpt.faits > 1 ? 's' : '') + '.' }));
 
         var lignes = h('div', { class: 'item-lignes' });
-        (se.exercices || []).forEach(function (ex) {
-          /* Meme resume que la carte : je l'avais ecrite ce matin avec le
-             MEME defaut, en recopiant la ligne d'a cote. */
-          lignes.appendChild(h('div', { class: 'item-ligne' },
-            h('b', { text: ex.nom }),
-            h('span', { text: A.m.resumeSeriesFaites(ex) || 'non fait' })));
-        });
+        A.m.groupesBras(se.exercices || []).forEach(function (g) { lignes.appendChild(ligneRecup(g)); });
         if ((se.exercices || []).length) c.appendChild(lignes);
 
         var d = A.ui.jetonsDouleur(se.douleurs);
@@ -342,6 +336,17 @@
       function () { surFin && surFin(); });
   }
 
+  /* La carte ET la fiche. Deux bras, un exercice : chacun sa ligne dessous. */
+  function ligneRecup(g) {
+    var deux = g.length === 2;
+    function fait(x) { return A.m.resumeSeriesFaites(x) || 'non fait'; }
+    return h('div', { class: 'item-ligne' },
+      h('b', { text: g[0].nom + (!deux && g[0].cote ? ' ' + A.m.courtCote(g[0].cote) : '') }),
+      deux ? h('span', { class: 'deux-bras series-dites' }, A.m.gaucheDAbord(g).map(function (x) {
+        return h('span', { text: A.m.courtCote(x.cote) + '  ' + fait(x) });
+      })) : h('span', { class: 'series-dites', text: fait(g[0]) }));
+  }
+
   function carteRecup(se, hote) {
     var it = h('div', { class: 'item' });
     var c = A.m.compteRecup(se);
@@ -352,7 +357,7 @@
       text: c.faits + ' / ' + c.total + ' exercice' + (c.total > 1 ? 's' : '') }));
 
     var lignes = h('div', { class: 'item-lignes' });
-    (se.exercices || []).forEach(function (ex) {
+    A.m.groupesBras(se.exercices || []).forEach(function (g) {
       /* TOUTES LES SERIES, PAS LA PREMIERE. MB, 28/10 : « je ne vois que
          l'exo >> 50 reps, et c'est tout […] il faudrait 4x50 reps ». Ceci
          lisait `(ex.series || [])[0]` : quatre séries identiques se
@@ -360,9 +365,7 @@
 
          Forme longue ici : la carte n'est pas serrée, et « 30 » tout seul
          ne dit pas si ce sont des reps ou des secondes. */
-      lignes.appendChild(h('div', { class: 'item-ligne' },
-        h('b', { text: ex.nom }),
-        h('span', { text: A.m.resumeSeriesFaites(ex) || 'non fait' })));
+      lignes.appendChild(ligneRecup(g));
     });
     if ((se.exercices || []).length) it.appendChild(lignes);
     it.addEventListener('click', function () {
@@ -418,7 +421,7 @@
       hote.appendChild(h('div', { class: 'vide' },
         h('strong', { text: 'Journal vide' }),
         filtre === 'sparring'
-          ? 'Aucun sparring noté. Le bouton ci-dessus en ouvre un.'
+          ? 'Aucun sparring noté. Il se note depuis l’onglet Séance, « À la table ».'
           : filtre === 'recup'
           ? 'Aucune journée de récupération. Elles entrent ici dès qu’une ligne est cochée dans l’onglet Récup.'
           : 'Lance une séance depuis l’onglet Séance : elle apparaîtra ici, datée, avec ses séries.'));

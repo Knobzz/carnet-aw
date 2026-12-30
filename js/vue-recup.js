@@ -102,7 +102,15 @@
           var def = A.m.colonne(id);
           if (!s[def.reel] && s[def.cible]) s[def.reel] = s[def.cible];
         });
-      } else s.faiteA = null;
+      } else {
+        s.faiteA = null;
+        /* CE QUE LE ✓ AVAIT RECOPIE REPART AVEC LUI ; ce qui a ete tape reste. Sinon une
+           journee cochee par erreur ne quittait plus le Journal. */
+        cols.forEach(function (id) {
+          var def = A.m.colonne(id);
+          if (s[def.cible] && String(s[def.reel]) === String(s[def.cible])) s[def.reel] = '';
+        });
+      }
     });
   }
 
@@ -253,13 +261,13 @@
     bloc.appendChild(sous);
 
     function majSous() {
-      var faits = exos.filter(exoFait).length;
+      var gr = A.m.groupesBras(exos), faits = gr.filter(function (g) { return g.every(exoFait); }).length;
       if (!exos.length) {
         sous.textContent = 'aucun exercice — à compléter';
         return;
       }
-      sous.textContent = faits + ' / ' + exos.length + ' exercice'
-                       + (exos.length > 1 ? 's' : '');
+      sous.textContent = faits + ' / ' + gr.length + ' exercice'
+                       + (gr.length > 1 ? 's' : '');
     }
 
     var ok = h('button', { type: 'button', class: 'serie-ok',
@@ -277,7 +285,17 @@
       majSous();
     }
 
+    /* L'ECRAN EST RESTE OUVERT DEPUIS HIER : le ✓ parlait de la veille, et l'effacait
+       du Journal. On repart sur aujourd'hui. */
+    function jourPasse() {
+      if (!enregistre || jour.date === A.m.aujourdHui()) return false;
+      A.ui.toast('On a changé de jour : celle d’hier est au Journal.');
+      majEntete(); peindre(hote);
+      return true;
+    }
+
     ok.addEventListener('click', function () {
+      if (jourPasse()) return;
       /* LE NOM VALIDE TOUT CE QU'IL CONTIENT : c'est exactement la demande.
          Si tout est déjà fait, le même appui défait tout. */
       var versFait = !toutFait();
@@ -307,16 +325,23 @@
 
     /* --- le corps : une ligne par exercice --- */
     var liste = h('div', { class: 'recup-corps' });
-    exos.forEach(function (ex) { liste.appendChild(blocExo(ex)); });
+    /* DEUX BRAS, UN EXERCICE : le nom une fois, puis l'autre bras dessous. */
+    A.m.groupesBras(exos).forEach(function (g) {
+      var deux = g.length === 2;
+      (deux ? A.m.gaucheDAbord(g) : g).forEach(function (ex, i) {
+        liste.appendChild(blocExo(ex, deux && i ? A.m.nomCote(ex.cote) : A.m.autreBras(ex.cote) ? A.m.nomAvecBras(ex) : ex.nom));
+      });
+    });
     carte.appendChild(liste);
 
-    function blocExo(ex) {
+    function blocExo(ex, titreDit) {
+      var enEntier = A.m.autreBras(ex.cote) ? A.m.nomAvecBras(ex) : ex.nom;
       var cols = A.m.colonnes(ex);
       var series = ex.series || [];
       if (!series.length) { series = ex.series = [A.m.serieSeanceVierge({})]; }
 
       var b = h('div', { class: 'recup-exo' });
-      var titre = h('div', { class: 'recup-titre' }, h('b', { text: ex.nom }));
+      var titre = h('div', { class: 'recup-titre' }, h('b', { text: titreDit }));
       /* Le nombre de séries se DIT, sinon un seul ✓ laisse croire qu'une
          seule série est en jeu. */
       if (series.length > 1) {
@@ -339,9 +364,10 @@
           inputmode: def.mode(A.m.typeCharge(ex.typeCharge)),
           value: valeurCommune(series, def.reel),
           placeholder: cibles.join(' · ') || def.label(A.m.typeCharge(ex.typeCharge)),
-          'aria-label': def.label(A.m.typeCharge(ex.typeCharge)) + ' — ' + ex.nom
+          'aria-label': def.label(A.m.typeCharge(ex.typeCharge)) + ' — ' + enEntier
                       + (series.length > 1 ? ', les ' + series.length + ' séries' : '') });
         champ.addEventListener('input', function () {
+          if (jourPasse()) return;
           series.forEach(function (s) { s[def.reel] = champ.value; });
           synchroniser();
         });
@@ -351,11 +377,12 @@
 
       var okExo = h('button', { type: 'button', class: 'serie-ok',
                                 'aria-pressed': exoFait(ex) ? 'true' : 'false',
-                                'aria-label': 'Fait — ' + ex.nom
+                                'aria-label': 'Fait — ' + enEntier
                                             + (series.length > 1
                                                ? ', les ' + series.length + ' séries' : '') });
       okExo.appendChild(A.ui.svg(A.ui.CHEMIN_OK));
       okExo.addEventListener('click', function () {
+        if (jourPasse()) return;
         var versFait = !exoFait(ex);
         basculerSeries(ex, versFait);
         okExo.setAttribute('aria-pressed', versFait ? 'true' : 'false');

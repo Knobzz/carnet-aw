@@ -20,6 +20,7 @@ Etat
   seances        : [ Seance | SeanceSparring | SeanceRecup ]
   reglages       : { theme, ecranAllume, notifierRepos }
   seanceEnCoursId: string | null
+  seanceRetourId : string              // absent hors correction : la séance laissée pour en corriger une autre (2.1.4)
   chrono         : { finA, duree, libelle } | null   // le repos survit à la fermeture
 ```
 
@@ -149,12 +150,14 @@ Seance
   programmeId : string | null
   programmeNom: string | null          // figé, survit à la suppression du programme
   dureeMin    : int | null
+  dureeMesuree: true                   // absent si saisie : mesurée à la fin, remesurée si on reprend (2.1.4)
   rpeGlobal   : int | null             // 1–10
   note        : string
   douleurs    : [ string ]             // zones, voir plus bas
   exercices   : [ ExerciceSeance ]
 
 ExerciceSeance
+  origine : string                     // id de l'exercice du programme, absent avant la 2.1.4
   id, ordre, nom, slug, aw, typeCharge, colonnes, cote, prise, muscles,
       forces, outils, consigne, reposSecondes
   series : [ SerieSeance ]
@@ -1589,6 +1592,7 @@ Releve
   zone      : zone de douleur, jamais 'aucune'
   cote      : 'droit' | 'gauche' | 'deux' | null
   intensite : 0–10 | null
+  heure     : ISO                      // absent avant la 2.1.4 ou noté après coup : range deux relevés du même jour
 ```
 
 **Un relevé est indépendant d'une séance, et c'est tout l'objet :** le lendemain d'une
