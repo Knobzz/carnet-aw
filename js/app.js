@@ -3,7 +3,7 @@
   'use strict';
   var h = A.ui.h;
 
-  window.APP_VERSION = '2.1.2';
+  window.APP_VERSION = '2.1.3';
 
   var ONGLETS = [
     { id: 'seance',     nom: 'Séance',    icone: 'M7 7v10M17 7v10M7 12h10M3 9.5v5M21 9.5v5' },
@@ -150,6 +150,21 @@
     }
     document.addEventListener('visibilitychange', suivreLeJour);
     window.addEventListener('focus', suivreLeJour);
+
+    /* L'AUTRE FENETRE A ECRIT : l'ecran suit, mais jamais sous les doigts — ni
+       pendant une saisie, ni sous une fiche. Le carnet, lui, est deja a jour. */
+    var aRedessiner = false;
+    function suivreLaFusion() {
+      if (!aRedessiner || !hote || texteEnCours() || document.querySelector('.panneau, .popo')) return;
+      aRedessiner = false;
+      var y = window.scrollY;
+      rafraichir();
+      window.scrollTo(0, y);
+    }
+    if (A.store.surFusion) A.store.surFusion(function () { aRedessiner = true; setTimeout(suivreLaFusion, 0); });
+    ['click', 'focusout'].forEach(function (n) {
+      document.addEventListener(n, function () { if (aRedessiner) setTimeout(suivreLaFusion, 450); });
+    });
 
     if ('serviceWorker' in navigator && location.protocol !== 'file:') {
       window.addEventListener('load', suivreLesVersions);

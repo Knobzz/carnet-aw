@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Épreuve — rien ne se perd</title>
+<!-- 2.1.3, 2026-12-30. Bac à sable seulement (clé carnet-aw-bac).
+     Chute : ?racine=../_avant_213/ (la 2.1.2) : git archive 37fa67a | tar -x -C _avant_213 -->
+<style>
+ body{font:14px/1.5 system-ui,sans-serif;margin:0;padding:14px;background:#111;color:#eee}
+ h1{font-size:17px;margin:0} h2{font-size:14px;margin:14px 0 4px}
+ .l{font:12.5px ui-monospace,monospace;white-space:pre-wrap}.ok{color:#7ee08a}.ko{color:#ff8d8d}
+ iframe{position:fixed;left:0;top:0;width:390px;height:844px;border:0;opacity:0;pointer-events:none}
+</style></head><body>
+<h1>Rien ne se perd</h1><p id="score">en cours…</p><div id="s"></div>
+<script>
+(async function () {
+  'use strict';
+  var S = document.getElementById('s'), bons = 0, total = 0;
+  var q = /[?&]racine=([^&]+)/.exec(location.search), R = '../';
+  if (q && /^\.\.\/[A-Za-z0-9_\-]+\/$/.test(decodeURIComponent(q[1]))) R = decodeURIComponent(q[1]);
+  function ligne(c, t) { var d = document.createElement('div'); d.className = 'l ' + c; d.textContent = t; S.appendChild(d); }
+  function egal(o, a, t) { total++; var ok = String(o) === String(a); if (ok) bons++;
+    ligne(ok ? 'ok' : 'ko', (ok ? '✓ ' : '✗ ') + t + (ok ? '' : '\n    attendu ' + a + ' · obtenu ' + o)); }
+  function vrai(o, t) { egal(!!o, true, t); }
+  function pause(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function vider() { ['', '-filet', '-illisible'].forEach(function (x) { localStorage.removeItem('carnet-aw-bac' + x); }); }
+  async function monter(racine, l, h2) {
+    var r = await fetch(racine + 'index.html?t=' + Date.now()); if (!r.ok) return null;
+    var h = (await r.text()).replace(/\?v=[^"'&]*/g, '?v=' + Date.now() + Math.random())
+      .replace(/<head([^>]*)>/i, '<head$1><style>html{scrollbar-width:none}</style><base href="' + racine + '"><scr' + 'ipt>window.__BAC_A_SABLE=1;</scr' + 'ipt>');
+    var f = document.createElement('iframe'); f.style.width = (l || 390) + 'px'; f.style.height = (h2 || 844) + 'px'; document.body.appendChild(f);
+    await new Promise(function (r) { f.onload = r; f.srcdoc = h; }); await pause(250); f.onload = null; return f;
+  }
+  async function cas(titre, corps, l, h2) {
+    var h = document.createElement('h2'); h.textContent = titre; S.appendChild(h); vider();
+    var f = await monter(R, l, h2);
+    try { await corps(f.contentWindow, f.contentWindow.App, f.contentWindow.App.m); }
+    catch (e) { total++; ligne('ko', '✗ CE CAS A PLANTÉ : ' + e.message); }
+    f.remove(); await pause(350);
+  }
+  function ex(m, nom, series, x) { return m.exerciceProgramme(Object.assign({ nom: nom, aw: true, reposSecondes: 90, series: series }, x || {})); }
+  function lancer(A, exos) { var m = A.m, e = A.store.vide(), p = m.programme('Essai'); p.exercices = m.renumeroter(exos); e.programmes = [p];
+    A.store.remplacer(e); A.vues.seance.lancer(A.store.etat().programmes[0]); return A.store.etat().seances[0]; }
+  function bt(w, t) { return [].filter.call(w.document.querySelectorAll('button'), function (b) { var x = b.textContent.trim(); return x.indexOf(t) === 0 || (b.closest('.popo') && [1, 2].indexOf(x.indexOf(t)) >= 0); }).pop(); }
+  /* Depuis la 2.0.0 la série en cours s'ouvre DANS la liste, plus en bas : ce
+     qui se mesurait sur le pavé se mesure sur elle. */
+  function pave(w) { return w.document.querySelector('.serie.active'); }
+  function ouvert(w) { var o = w.document.querySelector('.exo.ouvert'); return o ? o.textContent : ''; }
+  /* `_valider` : le geste sans la garde du double appui, que le cas 10 mesure. */
+  function valider(w) { var p = pave(w); if (p._valider) p._valider(); else p.querySelector('.serie-ok').click(); }
+  function champs(w) { return [].map.call(pave(w).querySelectorAll('.serie-saisie'), function (c) { return c.value || c.placeholder; }).join(' × '); }
+  function s3(c, r) { return [{ chargeCible: c, repsCible: r }, { chargeCible: c, repsCible: r }, { chargeCible: c, repsCible: r }]; }
+
+  function CLE() { return 'carnet-aw-bac'; }
+  function disque() { return JSON.parse(localStorage.getItem(CLE())); }
+  function haut(w) { return [].slice.call(w.document.querySelectorAll('.panneau')).pop(); }
+  function puce(w, t) { return [].filter.call(haut(w).querySelectorAll('.puce, .dico-variante, summary'), function (b) { return b.textContent.trim().indexOf(t) === 0; })[0]; }
+  async function deux(preparer, corps2) {
+    vider(); var f1 = await monter(R), w1 = f1.contentWindow; preparer(w1); w1.App.store.sauver(true); await pause(60);
+    var f2 = await monter(R); try { await corps2(w1, f2.contentWindow); } finally { f1.remove(); f2.remove(); await pause(450); }
+  }
+  function decor(w, n) { var A = w.App, m = A.m, e = A.store.vide(), p = m.programme('Essai'); p.exercices = m.renumeroter([ex(m, 'Curl', s3('60', '8')), ex(m, 'Rowing', s3('50', '8'))]); e.programmes = [p];
+    for (var i = 0; i < (n || 3); i++) { var s = m.seanceMuscu(p); s.date = '2026-11-' + (10 + i); s.exercices.forEach(function (x) { x.series.forEach(function (y) { y.faite = true; y.chargeReel = '60'; y.repsReel = '8'; }); }); e.seances.push(s); } A.store.remplacer(e); return A.store.etat(); }
+
+  await cas('1. Deux fenêtres, une séance', async function (w0) {
+    await deux(function (w) { decor(w); w.App.vues.seance.lancer(w.App.store.etat().programmes[0]); }, async function (w1, w2) {
+      w2.App.app.aller('seance'); await pause(100); var id = w1.App.store.etat().seanceEnCoursId;
+      pave(w1)._valider(); await pause(600); pave(w1)._valider(); w1.App.store.sauver(true); await pause(700);
+      pave(w2)._valider(); await pause(40); w2.App.store.sauver(true); await pause(700);
+      var s = disque().seances.filter(function (x) { return x.id === id; })[0]; egal(s.exercices[0].series.map(function (x) { return x.faite ? 'x' : '-'; }).join(''), 'xxx', 'deux séries dans l’appli, la troisième dans l’onglet : les trois sont au carnet');
+      var vu = w1.App.store.etat().seances.filter(function (x) { return x.id === id; })[0]; egal(vu.exercices[0].series.filter(function (x) { return x.faite; }).length, 3, 'et l’appli les voit aussi');
+    });
+  });
+
+  await cas('2. Une fenêtre oubliée n’annule rien', async function () {
+    await deux(function (w) { decor(w); }, async function (w1, w2) {
+      var e = w1.App.store.etat(); e.seances[0].exercices[0].series[0].chargeReel = '65'; e.reglages.taille = 180; e.programmes[0].exercices[1].series.pop(); var parti = e.seances.pop().id; w1.App.store.sauver(true); await pause(200);
+      w2.App.store.sauver(true); await pause(100); var d = disque();
+      egal(d.seances[0].exercices[0].series[0].chargeReel, '65', 'la charge corrigée reste'); egal(d.reglages.taille, 180, 'le réglage aussi'); egal(d.programmes[0].exercices[1].series.length, 2, 'la série retirée du programme ne revient pas'); egal(d.seances.filter(function (s) { return s.id === parti; }).length, 0, 'la séance supprimée non plus');
+      w2.App.store.etat().seances[1].note = 'ici'; w1.App.store.etat().seances[1].exercices[0].series[1].repsReel = '9'; w1.App.store.sauver(true); w2.App.store.sauver(true); await pause(200); d = disque(); egal(d.seances[1].note + d.seances[1].exercices[0].series[1].repsReel, 'ici9', 'deux changements dans la même séance : les deux restent');
+      w2.App.store.etat().seances[0].exercices[0].series[0].chargeReel = '70'; w1.App.store.etat().seances[0].exercices[0].series[0].chargeReel = '71'; w2.App.store.sauver(true); await pause(300); w1.App.store.sauver(true); await pause(200); egal(/^7[01]$/.test(disque().seances[0].exercices[0].series[0].chargeReel), true, '[temoin] la même valeur changée des deux côtés : une des deux, jamais l’ancienne');
+    });
+    await deux(function (w) { decor(w, 6); }, async function (w1, w2) { w2.App.store.vider(); await pause(200); w1.App.store.etat().seances[0].note = 'je suis là'; w1.App.store.sauver(true); await pause(100); egal(disque().seances.length, 6, 'un carnet effacé dans l’autre fenêtre ne vide pas celle où l’on travaille'); });
+  });
+
+  await cas('2 bis. Ce que la relecture a trouvé', async function () {
+    await deux(function (w) { decor(w); w.App.m.poserPesee(w.App.store.etat(), '2026-12-01', 80); }, async function (w1, w2) {
+      w2.App.m.poserPesee(w2.App.store.etat(), '2026-12-01', 81); w2.App.store.sauver(true); await pause(250); w1.App.store.etat().seances[0].note = 'x'; w1.App.store.sauver(true); await pause(250); w2.App.store.sauver(true); await pause(100); var d = disque(); egal(d.pesees.map(function (p) { return p.poids; }).join(), '81', 'une pesée corrigée dans une fenêtre reste, dans les deux');
+      w1.App.m.majCatalogueOutils(w1.App.store.etat(), 'Pince', 'Grip'); w2.App.m.majCatalogueOutils(w2.App.store.etat(), 'Pince', ''); w1.App.store.sauver(true); w2.App.store.sauver(true); await pause(300); egal(disque().outils.filter(function (o) { return o.nom === 'Pince'; }).length, 1, 'le même outil créé des deux côtés : un seul, pas zéro ni deux');
+      var m1 = w1.App.m, e1 = w1.App.store.etat(); m1.ajouterRoutineRecup(e1, 'R1'); m1.ajouterRoutineRecup(e1, 'R2'); w1.App.store.sauver(true); await pause(300); var e2 = w2.App.store.etat(); e2.routinesRecup.shift(); w2.App.m.tenirRoutineRecup(e2); w2.App.store.sauver(true); await pause(300); egal(m1.routinesRecup(e1).map(function (r) { return r.nom; }).join(), 'R2', 'une routine supprimée là-bas : ni fantôme, ni double');
+    });
+    await deux(function (w) { decor(w, 6); }, async function (w1) {
+      var e = w1.App.store.etat(), vieux = disque(); e.seances[0].exercices[0].series[0].chargeReel = '65'; e.reglages.taille = 180; w1.App.store.sauver(true); await pause(200); vieux.rev = '1.vieux'; vieux.seances.pop(); delete vieux.blessures; localStorage.setItem(CLE(), JSON.stringify(vieux)); w1.dispatchEvent(new w1.StorageEvent('storage', { key: CLE() })); await pause(700); var d = disque(); egal(d.seances[0].exercices[0].series[0].chargeReel + '/' + d.reglages.taille + '/' + d.seances.length, '65/180/6', 'une fenêtre restée sur l’ancienne version n’annule et ne retire rien');
+    });
+    await deux(function (w) { decor(w, 3); }, async function (w1, w2) {
+      var s = w2.App.m.seanceSparring(); s.date = '2026-12-02'; w1.document.dispatchEvent(new w1.Event('x')); var vrai0 = w1.Storage.prototype.setItem, neuf = JSON.parse(JSON.stringify(w1.App.store.etat())); neuf.seances = neuf.seances.slice(0, 1);
+      w1.Storage.prototype.setItem = function () { var x = new Error('plein'); x.name = 'QuotaExceededError'; throw x; }; w2.App.store.etat().seances.push(s); w2.App.store.sauver(true); egal(w1.App.store.remplacer(neuf), false, '[temoin] remplacer échoue, faute de place'); w1.Storage.prototype.setItem = vrai0; await pause(250); w1.App.store.etat().seances[0].note = 'suite'; w1.App.store.sauver(true); await pause(150); egal(disque().seances.length, 4, 'et la séance ajoutée ailleurs est toujours là');
+      egal(w1.App.store.remplacer(neuf) + '/' + disque().seances.length, 'true/1', '[temoin] remplacer remplace');
+    });
+  });
+
+  await cas('2 ter. Récupérer, et la vieille routine', async function () {
+    await deux(function (w) { decor(w, 5); }, async function (w1, w2) {
+      var bon = localStorage.getItem(CLE()); localStorage.setItem(CLE(), bon.slice(0, bon.length - 40)); w1.App.store.charger(); vrai(w1.App.store.carnetAbime(), '[temoin] la première fenêtre voit un carnet abîmé');
+      var s = w2.App.m.seanceSparring(); s.date = '2026-12-03'; s.note = 'notée ailleurs'; w2.App.store.etat().seances.push(s); w2.App.store.sauver(true); await pause(80); w1.App.store.recupererCarnet(); await pause(80); egal(disque().seances.filter(function (x) { return x.note === 'notée ailleurs'; }).length + '/' + disque().seances.length, '1/6', 'récupérer garde la séance notée dans l’autre fenêtre');
+    });
+    await deux(function (w) { var e = decor(w, 3); e.routinesRecup = []; e.routineRecup = w.App.m.programme('Soir'); w.App.store.sauver(true); }, async function (w1, w2) {
+      w2.App.store.etat().seances[0].note = 'z'; w2.App.store.sauver(true); await pause(300); w1.App.store.etat().seances[1].note = 'y'; w1.App.store.sauver(true); await pause(300); egal(w1.App.m.routinesRecup(w1.App.store.etat()).map(function (r) { return r.nom; }).join() + '/' + w1.App.m.routinesRecup(disque()).map(function (r) { return r.nom; }).join(), 'Soir/Soir', 'l’ancienne routine de récup traverse la fusion');
+    });
+  });
+
+  await cas('3. Stockage plein', async function (w, A, m) {
+    var e = decor(w, 5), vrai0 = w.Storage.prototype.setItem, borne = JSON.stringify(e).length; localStorage.removeItem('carnet-aw-bac-filet');
+    w.Storage.prototype.setItem = function (k, v) { if (k === CLE() && v.length > borne - 200) { var x = new Error('plein'); x.name = 'QuotaExceededError'; throw x; } return vrai0.call(this, k, v); };
+    e.seances[0].note = new Array(400).join('x'); egal(A.store.sauver(true), false, '[temoin] plein : la saisie n’est pas enregistrée'); var n = A.store.etat().seances.length; A.store.etat().seances.pop(); egal(A.store.sauver(true), true, 'supprimer une séance libère la place'); egal(A.store.etat().seances.length + '/' + disque().seances.length, (n - 1) + '/' + (n - 1), 'et elle ne revient pas'); w.Storage.prototype.setItem = vrai0;
+  });
+
+  await cas('4. Importer en gardant les deux', async function (w, A, m) {
+    var e = decor(w), vieux; m.ajouterEcriture(e, 'Curl biceps', 'Curl maison'); m.ajouterEcriture(e, 'Rowing', 'Tirage maison'); m.ajouterEcriture(e, 'Pompes', 'Pompes maison'); m.majCatalogue(e, { nom: 'Curl barre', typeCharge: 'kg' }); m.trouverCatalogue(e, m.slug('Curl barre')).montage = { support: '10' }; m.majCatalogueOutils(e, 'Iron Wrist', 'Poignées AW'); m.majReglageOutil(e, 'Iron Wrist', 'Dehors', ['ecrl']);
+    vieux = JSON.parse(JSON.stringify(e)); vieux.routinesRecup = []; vieux.routineRecup = { id: 'vieille', nom: 'Soir', exercices: [] };
+    A.store.remplacer(A.store.vide()); e = A.store.etat(); m.majCatalogue(e, { nom: 'Curl barre', typeCharge: 'kg' }); m.majCatalogueOutils(e, 'Iron Wrist', 'Poignées AW'); A.store.fusionner(vieux); e = A.store.etat();
+    egal(['Curl maison', 'Tirage maison', 'Pompes maison'].map(function (n) { return (m.ficheDictionnaire(n, e) || {}).nom; }).join(), 'Curl biceps,Rowing,Pompes', 'les trois façons d’écrire arrivent'); egal((m.trouverCatalogue(e, m.slug('Curl barre')).montage || {}).support, '10', 'le poids de la barre aussi'); egal(((e.outils.filter(function (o) { return o.nom === 'Iron Wrist'; })[0] || {}).reglages || []).map(function (r) { return r.nom; }).join(), 'Dehors', 'et le réglage de l’outil'); egal(m.routinesRecup(e).map(function (r) { return r.nom; }).join(), 'Soir', 'et l’ancienne routine de récup');
+    e = decor(w); vieux = JSON.parse(JSON.stringify(e)); e.programmes[0].exercices[0].series.forEach(function (s) { s.chargeCible = '80'; }); e.programmes[0].exercices[1].series.pop(); e.seances[0].exercices[0].series.pop(); var b = A.store.fusionner(vieux); e = A.store.etat(); egal(e.programmes[0].exercices[0].series[0].chargeCible + '/' + e.programmes[0].exercices[1].series.length + '/' + e.seances[0].exercices[0].series.length, '80/2/2', 'une vieille sauvegarde ne fait pas reculer ce qui a changé depuis');
+    e.seances[1].exercices = []; b = A.store.fusionner(vieux); egal(A.store.etat().seances[1].exercices.length + '/' + b.reprises, '2/1', '[temoin] une séance vidée par accident, elle, est rendue');
+  });
+
+  await cas('5. Le fichier de sauvegarde', async function (w, A, m) {
+    var e = decor(w, 8), plein = JSON.stringify(e), petit = A.store.vide(); petit.programmes = [m.programme('')]; egal(A.store.fichierPlusComplet(plein, petit), true, 'un carnet presque vide ne l’écrase pas'); egal(A.store.fichierPlusComplet(plein, e), false, '[temoin] le même carnet le réécrit'); var moins = JSON.parse(plein); moins.seances.pop(); egal(A.store.fichierPlusComplet(plein, moins) + '/' + A.store.fichierPlusComplet('', e) + '/' + A.store.fichierPlusComplet('{abîmé', e), 'false/false/false', '[temoin] une séance supprimée, un fichier neuf ou illisible : il écrit');
+    var ecrits = [], contenu = plein, h = { kind: 'file', name: 'x.json', queryPermission: function () { return Promise.resolve('granted'); }, getFile: function () { return Promise.resolve({ text: function () { return Promise.resolve(contenu); } }); }, createWritable: function () { return Promise.resolve({ write: function (t) { ecrits.push(t); contenu = t; return Promise.resolve(); }, close: function () { return Promise.resolve(); } }); } };
+    w.showSaveFilePicker = function () { return Promise.resolve(h); }; await A.store.choisirFichier(); await pause(100); var avant = ecrits.length; A.store.vider(); A.store.etat().programmes.push(m.programme('neuf')); A.store.sauver(true); await pause(3300); egal(ecrits.length - avant, 0, 'après « Tout effacer », le premier geste ne touche pas au fichier'); vrai(/plus complet/.test(A.store.panne() || ''), 'et il le dit'); await A.store.ecraserFichier(); egal(ecrits.length - avant, 1, '[temoin] sauf si tu le demandes');
+  });
+
+  await cas('6. Un carnet vide garde ses réglages', async function (w, A, m) {
+    A.store.vider(); A.store.etat().reglages.taille = 181; egal(A.store.sauver(true) + '/' + disque().reglages.taille, 'true/181', 'la taille tient'); localStorage.setItem(CLE(), '{"seances":[{"id":"a"'); w.App.store.charger(); egal(A.store.sauver(true), false, '[temoin] un carnet illisible n’est toujours pas écrasé');
+  });
+
+  await cas('7. La fiche d’un exercice', async function (w, A, m) {
+    var p = [], d = w.document, exo = m.exerciceProgramme({ nom: 'Traction', aw: true, typeCharge: 'poids_corps', outils: ['Ceinture de lest'], structures: ['coude_medial'], forces: ['back_pressure'], muscles: ['biceps'], series: [{}] }), fait = null;
+    async function ouvrirFiche(x) { fait = null; A.panneau.editerExercice(x, {}, function (y) { fait = y; }); await pause(180); }
+    await ouvrirFiche(exo); puce(w, 'Traction prise').click(); await pause(60); bt(w, 'Enregistrer').click(); await pause(400); egal([exo.aw, exo.typeCharge, exo.outils.join(), exo.structures.join(), exo.forces.join()].join(' '), 'true poids_corps Ceinture de lest coude_medial back_pressure', 'choisir une façon de l’exécuter ne remplit que les muscles'); vrai(/Traction prise/.test(exo.nom) && exo.muscles.length > 1, '[temoin] le nom et les muscles, eux, changent');
+    exo = m.exerciceProgramme({ nom: 'Wrist curl', series: [{}] }); await ouvrirFiche(exo); puce(w, 'Poulie').click(); await pause(60); var c = haut(w).querySelector('.multi .champ'); c.value = 'Fat Gripz'; c.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await pause(60); egal(exo.outils.join(), 'Poulie,Fat Gripz', 'taper un équipement garde la poulie'); c = haut(w).querySelector('.multi .champ'); c.value = 'Iron Wrist'; bt(w, 'Enregistrer').click(); await pause(500); egal(exo.outils.join(), 'Poulie,Fat Gripz,Iron Wrist', 'un équipement tapé sans Entrée est enregistré');
+    await ouvrirFiche(exo); c = haut(w).querySelector('.multi .champ'); c.value = 'Tapé'; c.dispatchEvent(new w.Event('blur')); puce(w, 'Barre EZ').click(); await pause(260); egal(exo.outils.indexOf('Barre EZ') >= 0, true, 'taper puis toucher une puce : la puce reste'); egal(haut(w).querySelector('.multi .champ').value, 'Tapé', 'et le texte aussi'); bt(w, 'Annuler').click(); await pause(500);
+    await ouvrirFiche(exo); c = haut(w).querySelector('.multi .champ'); c.focus(); c.value = 'Perdu'; c.dispatchEvent(new w.Event('blur')); bt(w, 'Annuler').click(); await pause(600); egal(exo.outils.join(), 'Poulie,Fat Gripz,Iron Wrist', '« Annuler » n’en ajoute pas');
+    var e = A.store.etat(); m.ajouterEcriture(e, 'Curl biceps', 'Curl maison'); m.ajouterAuDictionnaire(e, 'Curl maison', ['triceps']); egal(m.ficheDictionnaire('Curl maison', e).nom + ' ' + m.ficheDictionnaire('Curl maison', e).muscles.join() + ' / ' + m.ficheDictionnaire('Curl biceps', e).nom, 'Curl maison triceps / Curl biceps', 'verser une écriture au dictionnaire crée bien sa fiche');
+  });
+
+  document.getElementById('score').textContent = bons + ' / ' + total + '  (' + R + ')';
+  document.title = bons + '/' + total + ' — rien ne se perd';
+})();
+</script></body></html>

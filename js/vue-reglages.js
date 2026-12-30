@@ -150,6 +150,8 @@
             var dit = b.seancesAjoutees + ' séance(s) et ' + b.programmesAjoutes
                     + ' programme(s) ajoutés · ' + b.seancesGardees
                     + ' déjà présentes, inchangées.';
+            if (b.reprises) dit += ' ' + b.reprises + ' presque vide(s) ici, reprise(s) de la sauvegarde.';
+            if (b.completes) dit += ' ' + b.completes + ' équipement(s) ou exercice(s) complété(s).';
             if (b.fichesAjoutees || b.fichesGardees) {
               dit += ' Dictionnaire : ' + b.fichesAjoutees + ' fiche(s) ajoutée(s), '
                    + b.fichesGardees + ' gardée(s).';
@@ -889,10 +891,18 @@
         /* LA PANNE SE DIT, ET ELLE SE REPARE D'UN GESTE. Sans ce bloc, le
            fichier cesserait d'etre tenu a jour EN SILENCE — exactement la
            forme de perte que tout ceci existe pour empecher. */
-        if (inf.panne) {
+        if (inf.panne === 'plus complet') {
+          hote.appendChild(h('div', { class: 'item-resume', style: 'margin:0 2px 9px;color:var(--tendon)',
+            text: 'Ce fichier contient un carnet plus complet que celui-ci : il n’a pas été écrasé. '
+                + 'Pour le retrouver, importe-le. Pour repartir de zéro, écrase-le.' }));
+          hote.appendChild(A.ui.confirmer2(h('button', { class: 'bt bt-large bt-danger', style: 'margin-bottom:8px', text: 'Écraser ce fichier' }),
+            'Appuyer encore pour écraser', function () {
+              A.store.ecraserFichier().then(function (ok) { A.ui.toast(ok ? 'Fichier réécrit avec ce carnet.' : 'Le fichier n’a pas pu être écrit.'); rendre(hote); });
+            }));
+        } else if (inf.panne) {
           hote.appendChild(h('div', { class: 'item-resume',
-            style: 'margin:0 2px 9px;color:var(--danger,#e06)',
-            text: 'Le fichier n\u2019est plus tenu \u00e0 jour : ' + inf.panne + '.' }));
+            style: 'margin:0 2px 9px;color:var(--tendon)',
+            text: 'Le fichier n\u2019est plus tenu \u00e0 jour : ' + (inf.panne === 'permission a redonner' ? 'le navigateur redemande l’accès' : inf.panne) + '.' }));
           var btPerm = h('button', { class: 'bt bt-large', style: 'margin-bottom:8px',
                                      text: 'Redonner l\u2019acc\u00e8s au fichier' });
           btPerm.addEventListener('click', function () {
@@ -980,8 +990,14 @@
          bouton qui n'a rien a proposer. Il s'ecrira au premier
          enregistrement d'un carnet non vide. */
       hote.appendChild(h('div', { class: 'item-resume', style: 'margin:-3px 2px 9px',
-        text: 'Aucun double pour l\u2019instant \u2014 il s\u2019\u00e9crira au prochain '
+        text: A.store.filetPlein && A.store.filetPlein()
+            ? 'Plus de double : ton carnet a grossi, il n’y a plus la place pour deux copies. Exporte une sauvegarde de temps en temps.'
+            : 'Aucun double pour l\u2019instant \u2014 il s\u2019\u00e9crira au prochain '
             + 'enregistrement.' }));
+    }
+    if (fl && A.store.filetPlein && A.store.filetPlein()) {
+      hote.appendChild(h('div', { class: 'item-resume', style: 'margin:-3px 2px 9px',
+        text: 'Ce double ne suit plus : il n’y a plus la place de le réécrire. Exporte une sauvegarde de temps en temps.' }));
     }
 
     /* --- état réel du stockage --- */
@@ -1796,7 +1812,7 @@
     hote.appendChild(h('div', { class: 'item-resume', style: 'margin:-3px 2px 9px',
       text: 'Supprime programmes, séances et catalogue. Le double de '
           + 'secours ET le fichier auto SURVIVENT : tu pourras revenir en '
-          + 'arrière juste au-dessus. Exporte quand même avant.' }));
+          + 'arrière depuis cet écran. Exporte quand même avant.' }));
     hote.appendChild(A.ui.confirmer2(
       h('button', { class: 'bt bt-large bt-danger', text: 'Effacer toutes les données' }),
       'Appuyer encore pour tout effacer',

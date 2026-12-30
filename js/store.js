@@ -253,6 +253,7 @@
 
   function charger() {
     var brut;
+    texteConnu = null;
     try {
       brut = window.localStorage.getItem(CLE);
     } catch (e) {
@@ -269,6 +270,7 @@
          `null` et la garde ne se declencherait jamais — elle existerait
          sans jamais s'executer, ce qui est pire que pas de garde. */
       revConnue = typeof etat.rev === 'string' && etat.rev ? etat.rev : null;
+      texteConnu = JSON.stringify(etat);
       /* LE DOUBLE SE POSE DES LA LECTURE, ET C'EST LA QUE TOUT SE JOUE.
 
          Premiere epreuve du filet, 04/11 : carnet charge a 12 seances,
@@ -403,7 +405,12 @@
     sources.forEach(fusionnerDans);
     var vol = brutEnVol;
     brutEnVol = null;
-    if (!ecrire(true)) { etat = avant; brutEnVol = vol; return null; }
+    var avantRev = revConnue, avantTexte = texteConnu;
+    /* CE QU'UNE AUTRE FENETRE A NOTE PENDANT CE TEMPS compte aussi : celle-ci, sur
+       un carnet illisible, ne l'a jamais vu. */
+    if (revDuDisque() !== revConnue) try { fusionnerDans(JSON.parse(lireCle(CLE))); } catch (e) { /* illisible : c'est l'abime lui-meme */ }
+    revConnue = revDuDisque();
+    if (!ecrire(true)) { etat = avant; brutEnVol = vol; revConnue = avantRev; texteConnu = avantTexte; return null; }
     rangerAbime(q.brut);
     return { seances: etat.seances.length };
   }
@@ -465,6 +472,7 @@
 
      Son echec est AVALE : une saisie reussie ne doit pas echouer parce que
      son double n'a pas tenu. */
+  var filetPlein = false;    // le double n'a plus la place de se tenir a jour
   function poserFilet() {
     /* PLUS DE SORTIE SUR LA CLE : chaque carnet a SON filet (voir
        CLE_FILET). Mesurer le bac a sable n'approche pas le double reel. */
@@ -493,7 +501,8 @@
         versionApp: String(A.VERSION || ''),
         etat: etat
       }));
-    } catch (e) { /* le filet ne nuit JAMAIS a la sauvegarde */ }
+      filetPlein = false;
+    } catch (e) { filetPlein = true; /* le filet ne nuit JAMAIS a la sauvegarde — mais Reglages le dit */ }
   }
 
   /* CE QUE LE FILET CONTIENT, pour que l'ecran le DISE avant de proposer
@@ -616,6 +625,7 @@
     }).then(function (h) {
       poigneeFichier = h;
       etatFichier = { actif: true, nom: h.name || 'carnet-aw.json', le: '', panne: '' };
+      fichierVerifie = true;      // il vient de le choisir : c'est son geste
       return rangerPoignee(h).then(function () { return ecrireFichier(true); });
     }).then(function () {
       return { ok: true, nom: etatFichier.nom };
@@ -651,6 +661,23 @@
   function fichierPeutRecevoir(e) {
     return substance(e) > 0;
   }
+  /* ET IL NE RECULE PAS D'UN COUP. « Tout effacer » promettait qu'il survivait :
+     le premier geste d'apres le remplacait par un carnet presque vide, et des mois
+     de seances partaient de la seule copie hors du navigateur. Avant la PREMIERE
+     ecriture d'une ouverture, et apres un effacement ou un remplacement, on lit ce
+     qu'il porte. Deux fois plus fourni que le carnet : on n'y touche pas, on le dit. */
+  var fichierVerifie = false;
+  function fichierPlusComplet(texte, e) {
+    var d = null;
+    try { d = JSON.parse(texte); } catch (x) { return false; }
+    return !!d && substance(d) > 0 && grains(d) > 2 * grains(e);
+  }
+  function ecraserFichier() {
+    if (!poigneeFichier) return Promise.resolve(false);
+    fichierVerifie = true;
+    etatFichier.panne = '';
+    return ecrireFichier(true).then(function (ok) { signaler(messageFichier()); return ok; });
+  }
 
   function ecrireFichier(tout_de_suite) {
     if (!poigneeFichier) return Promise.resolve(false);
@@ -679,12 +706,21 @@
         signaler(messageFichier());
         return false;
       }
-      return poigneeFichier.createWritable().then(function (f) {
-        return f.write(texte).then(function () { return f.close(); });
-      }).then(function () {
-        etatFichier.le = new Date().toISOString();
-        etatFichier.panne = '';
-        return true;
+      return (fichierVerifie ? Promise.resolve('') : poigneeFichier.getFile().then(function (f) { return f.text(); }))
+        .then(function (la) {
+        if (!fichierVerifie && fichierPlusComplet(la, etat)) {
+          etatFichier.panne = 'plus complet';
+          signaler(messageFichier());
+          return false;
+        }
+        fichierVerifie = true;
+        return poigneeFichier.createWritable().then(function (f) {
+          return f.write(texte).then(function () { return f.close(); });
+        }).then(function () {
+          etatFichier.le = new Date().toISOString();
+          etatFichier.panne = '';
+          return true;
+        });
       });
     }).catch(function (e) {
       etatFichier.panne = (e && e.name) || 'erreur';
@@ -736,13 +772,17 @@
   function messageFichier() {
     if (!etatFichier.actif || !etatFichier.panne) return null;
     if (etatFichier.panne === 'permission a redonner') {
-      return "La sauvegarde automatique a decroche : le navigateur redemande "
-           + "l'acces au fichier. Reglages, Sauvegarde automatique, "
-           + "« Redonner l'acces » — sinon le fichier n'est plus tenu a jour.";
+      return "La sauvegarde automatique a décroché : le navigateur redemande "
+           + "l’accès au fichier. Réglages, Sauvegarde automatique, "
+           + "« Redonner l’accès » — sinon le fichier n’est plus tenu à jour.";
+    }
+    if (etatFichier.panne === 'plus complet') {
+      return "Ton fichier de sauvegarde contient un carnet plus complet que celui-ci : "
+           + "il n’a pas été écrasé. Réglages, Sauvegarde automatique.";
     }
     return "La sauvegarde automatique ne fonctionne plus (" + etatFichier.panne
-         + "). Ton carnet est enregistre normalement, mais le fichier ne suit "
-         + "plus : va voir dans Reglages.";
+         + "). Ton carnet est enregistré normalement, mais le fichier ne suit "
+         + "plus : va voir dans Réglages.";
   }
 
   function infoFichier() {
@@ -766,10 +806,20 @@
      `null` tant qu'on n'a rien lu : une instance qui n'a jamais charge ne
      peut pas juger d'un conflit, et elle n'ecrase donc rien a tort. */
   var revConnue = null;
+  /* LE CARNET TEL QU'IL ETAIT a cette derniere lecture ou ecriture, en texte :
+     le point COMMUN avec une autre fenetre. `null` : on n'en a pas. */
+  var texteConnu = null;
 
   function nouvelleRev() {
-    return String(Date.now()) + '.' + Math.random().toString(36).slice(2, 8);
+    return String(Date.now()) + '.' + Math.random().toString(36).slice(2, 8) + MARQUE;
   }
+  /* « ECRIT PAR UNE VERSION QUI SAIT COMPARER. » Une fenetre restee sur une version
+     d'avant la 2.1.3 reecrit ses vieilles valeurs sans rien comparer : prendre les
+     siennes pour des changements annulerait les notres. Elle tire ses propres
+     revisions, donc sans cette marque — et on revient alors a l'ancienne regle,
+     qui ne retire jamais rien. */
+  var MARQUE = '.c';
+  function saitComparer(rev) { return typeof rev === 'string' && rev.slice(-MARQUE.length) === MARQUE; }
 
   /* CE QUE LE DISQUE PORTE COMME REVISION, sans toucher a `etat`.
 
@@ -810,7 +860,9 @@
        CE N'EST PAS UN SEUIL : zero d'un cote, du contenu de l'autre. Un
        « Tout effacer » voulu passe quand meme — `vider()` retire la cle
        AVANT d'ecrire, et il passe `voulu`. */
-    if (!voulu && !substance(etat)) {
+    /* SAUF SI C'EST BIEN LE NOTRE qu'on a sous les yeux : sur un carnet vide, un
+       reglage change ou la derniere seance supprimee ne s'enregistraient pas. */
+    if (!voulu && !substance(etat) && !(revConnue !== null && revDuDisque() === revConnue)) {
       var brutLa = null;
       try { brutLa = window.localStorage.getItem(CLE); } catch (e) {}
       if (brutLa && brutLa.length > 2) {
@@ -865,18 +917,27 @@
        rien lu, ou j'ai lu un carnet sans revision ». Pareil pour le
        disque. Ce sont des raisons de se mefier, pas d'ecraser. */
     if (surDisque !== revConnue) {
-      var brutDisque = null;
-      try { brutDisque = window.localStorage.getItem(CLE); } catch (e) {}
-      if (brutDisque) {
-        try { fusionnerDans(JSON.parse(brutDisque)); } catch (e) { /* illisible : on garde ce qu'on a */ }
+      if (texteConnu !== null) {
+        /* RIEN DE NEUF ICI : l'autre fenetre a raison, il n'y a rien a ecrire.
+           Une fenetre oubliee remettait la charge qu'on venait de corriger. */
+        if (!rattraper() && !voulu) return true;
+      } else {
+        var brutDisque = null;
+        try { brutDisque = window.localStorage.getItem(CLE); } catch (e) {}
+        if (brutDisque) {
+          try { fusionnerDans(JSON.parse(brutDisque)); } catch (e) { /* illisible : on garde ce qu'on a */ }
+        }
       }
     }
 
+    var revAvant = etat.rev, revConnueAvant = revConnue;
     etat.rev = nouvelleRev();
     revConnue = etat.rev;
+    var texte = JSON.stringify(etat);
 
     try {
-      window.localStorage.setItem(CLE, JSON.stringify(etat));
+      window.localStorage.setItem(CLE, texte);
+      texteConnu = texte;
       /* `signaler(null)` EFFACAIT LE BANDEAU A CHAQUE SAUVEGARDE, donc un
          message pose par le fichier aurait vecu 400 ms. Le bandeau reflete
          maintenant l'etat REEL : rien a dire, ou la panne du fichier. */
@@ -900,13 +961,20 @@
       if (plein) {
         try {
           window.localStorage.removeItem(CLE_FILET);
-          window.localStorage.setItem(CLE, JSON.stringify(etat));
+          filetPlein = true;
+          window.localStorage.setItem(CLE, texte);
+          texteConnu = texte;
           signaler("Le stockage était plein : la sauvegarde de secours a "
                  + "été retirée pour garder ta saisie. Exporte une "
                  + "sauvegarde depuis Réglages, puis fais de la place.");
           return true;
         } catch (e2) { /* vraiment plein : on tombe dans le message ci-dessous */ }
       }
+      /* LE DISQUE PORTE TOUJOURS L'ANCIENNE REVISION. La garder pour neuve faisait
+         croire a une autre fenetre : la seance qu'on supprimait pour faire de la
+         place etait relue et remise, et la place ne se liberait jamais. */
+      etat.rev = revAvant;
+      revConnue = revConnueAvant;
       signaler(plein
         ? "Le stockage est plein : la dernière saisie n'a PAS été enregistrée. "
         + "Exporte une sauvegarde, puis fais de la place."
@@ -914,6 +982,106 @@
         + "Exporte une sauvegarde avant de fermer l'onglet.");
       return false;
     }
+  }
+
+  /* ---------- DEUX FENETRES, UN CARNET (2.1.3) ----------
+
+     L'app installee et un onglet partagent le meme stockage. La fusion « la plus
+     fournie gagne » remplacait l'OBJET seance : l'ecran gardait l'ancien, et tout
+     ce qu'on y notait ensuite partait dans le vide. Elle ne voyait pas non plus
+     une correction (60 en 65 : autant de valeurs).
+
+     On compare donc les DEUX cotes a leur point commun, `texteConnu`. Ce qui n'a
+     bouge que la-bas est pris, ce qui a bouge ici est garde, et l'objet d'ici est
+     complete SUR PLACE : l'ecran ouvert reste branche. */
+  function rienDit(x) { return x === undefined || x === null || x === '' || x === false || (Array.isArray(x) && !x.length); }
+  function pareil(a, b) { return (rienDit(a) && rienDit(b)) || JSON.stringify(a) === JSON.stringify(b); }
+  function aDesId(l) { return Array.isArray(l) && l.length > 0 && l.every(function (x) { return x && typeof x === 'object' && x.id; }); }
+  function estObjet(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
+  function clef(k, x) {
+    return k === 'pesees' ? x.date : k === 'exercices' || k === 'outils' ? x.slug
+         : k === 'dictionnairePerso' || k === 'adversaires' ? (x.nom && A.m ? A.m.slug(x.nom) : '') : '';
+  }
+  function fusionObjet(base, ici, la, racine) {
+    Object.keys(la).concat(Object.keys(ici)).forEach(function (k, n, tous) {
+      if (tous.indexOf(k) !== n) return;
+      /* Le repos en cours appartient a la fenetre qui le vit. */
+      /* `routineRecup` est le MEME objet que la premiere de la liste : la liste suffit. */
+      if (racine && (k === 'rev' || k === 'chrono' || k === 'versionDonnees' || k === 'routineRecup')) return;
+      var b = base ? base[k] : undefined, i = ici[k], l = la[k];
+      if (pareil(i, l)) return;
+      if ((aDesId(i) || aDesId(l)) && (rienDit(i) || aDesId(i)) && (rienDit(l) || aDesId(l))) {
+        if (!Array.isArray(i)) i = ici[k] = [];
+        fusionListe(Array.isArray(b) ? b : [], i, l || [], racine ? k : '');
+      } else if (estObjet(i) && estObjet(l)) fusionObjet(estObjet(b) ? b : {}, i, l);
+      else if (pareil(i, b)) { if (l === undefined) delete ici[k]; else ici[k] = l; }
+    });
+  }
+  function fusionListe(base, ici, la, nom) {
+    function parId(l) { var m = {}; l.forEach(function (x) { m[x.id] = x; }); return m; }
+    function rangs(l, m, m2) { return l.filter(function (x) { return m[x.id] && m2[x.id]; }).map(function (x) { return x.id; }).join(); }
+    var b = parId(base), i = parId(ici), l = parId(la), ordreIntact = rangs(ici, b, l) === rangs(base, i, l), prises = {};
+    if (nom) ici.forEach(function (x) { var c = clef(nom, x); if (c) prises[c] = x; });
+    la.forEach(function (x) {
+      if (i[x.id]) { fusionObjet(b[x.id], i[x.id], x); return; }
+      if (b[x.id] && pareil(x, b[x.id])) return;           // supprime ici, intact la-bas
+      var c = nom ? clef(nom, x) : '';
+      var y = c && prises[c];
+      if (y && !l[y.id]) {
+        /* LE MEME, SOUS UN ID NEUF : corriger la pesee du jour la recree. La prendre
+           pour une autre, c'etait ecarter la neuve ici puis retirer l'ancienne, donc
+           perdre les deux. On n'en fait qu'une, et elle prend l'id de la-bas. */
+        fusionObjet(b[y.id], y, x);
+        y.id = x.id; i[x.id] = y;
+        return;
+      }
+      ici.push(x); i[x.id] = x;
+    });
+    for (var k = ici.length - 1; k >= 0; k--) {
+      var y = ici[k];
+      if (!l[y.id] && b[y.id] && pareil(y, b[y.id])) ici.splice(k, 1);   // supprime la-bas, intact ici
+    }
+    /* L'ordre d'un programme change aussi : celui de la-bas, si on n'y a pas touche. */
+    if (ordreIntact) {
+      var place = {};
+      la.forEach(function (x, n) { place[x.id] = n; });
+      var range = ici.map(function (x, n) { return { x: x, p: place[x.id] === undefined ? la.length + n : place[x.id] }; })
+        .sort(function (u, v) { return u.p - v.p; });
+      range.forEach(function (r, n) { ici[n] = r.x; });
+    }
+  }
+
+  /* RATTRAPER CE QUE L'AUTRE FENETRE A ECRIT. Rend `true` si celle-ci portait
+     quelque chose de neuf, donc a ecrire. */
+  var auditeurFusion = null;
+  function rattraper() {
+    if (texteConnu === null || brutEnVol) return true;
+    var sale = JSON.stringify(etat) !== texteConnu, brut = null, la, base;
+    try { brut = window.localStorage.getItem(CLE); } catch (e) { return sale; }
+    if (!brut) return true;
+    try { la = normaliser(JSON.parse(brut)); base = normaliser(JSON.parse(texteConnu)); } catch (e) { return true; }
+    var rev = typeof la.rev === 'string' && la.rev ? la.rev : null;
+    if (rev === revConnue) return sale;
+    /* UN CARNET VIDE LA-BAS NE VIDE PAS CELUI-CI : c'est la regle du zero. */
+    if (!substance(la) && substance(etat)) return sale;
+    fichierVerifie = false;      // le carnet vient de changer sans passer par ici
+    if (!saitComparer(rev)) {
+      fusionnerDans(la);
+      revConnue = rev;
+      texteConnu = JSON.stringify(la);
+      if (auditeurFusion) auditeurFusion();
+      return true;
+    }
+    /* L'ancienne routine unique rejoint d'abord la liste, des trois cotes : sinon
+       la liste vide la ferait passer pour supprimee. */
+    if (A.m && A.m.routinesRecup) [base, etat, la].forEach(function (x) { A.m.routinesRecup(x); });
+    fusionObjet(base, etat, la, true);
+    if (A.m && A.m.tenirRoutineRecup) A.m.tenirRoutineRecup(etat);
+    revConnue = rev;
+    if (!sale) { etat.rev = la.rev; texteConnu = JSON.stringify(etat); }
+    else texteConnu = JSON.stringify(la);
+    if (auditeurFusion) auditeurFusion();
+    return sale;
   }
 
   /* Écriture groupée : la saisie d'une série ne doit pas sérialiser tout l'état
@@ -956,6 +1124,7 @@
 
   function vider() {
     etat = vide();
+    fichierVerifie = false;
     effacerAbime();          // « tout » veut dire tout
     try { window.localStorage.removeItem(CLE); } catch (e) {}
     /* `voulu` : c'est le seul endroit ou ecrire un carnet vide est le geste
@@ -976,8 +1145,12 @@
      le disque porte, et celui que l'utilisateur voyait. `restaurerFilet`
      passe par ici, il est corrige du meme coup. */
   function remplacer(nouvelEtat) {
-    var avant = etat, avantRev = revConnue;
+    var avant = etat, avantRev = revConnue, avantTexte = texteConnu;
     etat = normaliser(nouvelEtat);
+    fichierVerifie = false;
+    /* REMPLACER N'EST PAS FUSIONNER : ce que l'autre fenetre a pu ecrire est
+       remplace aussi, sans comparer deux carnets qui n'ont rien en commun. */
+    revConnue = revDuDisque();
     var vol = brutEnVol;
     brutEnVol = null;
     /* Un carnet sain a pris la place : l'abime ne doit plus dire « ne s'ouvre pas ». */
@@ -985,6 +1158,7 @@
     brutEnVol = vol;
     etat = avant;
     revConnue = avantRev;
+    texteConnu = avantTexte;
     return false;
   }
 
@@ -1008,19 +1182,23 @@
      ce qu'il etait (fusion + ecriture) pour l'import, et la garde de
      conflit appelle cette version-ci. */
   function fusionner(brut) {
-    var bilan = fusionnerDans(brut);
+    var bilan = fusionnerDans(brut, true);
     bilan.ecrit = ecrire();
     return bilan;
   }
 
-  function fusionnerDans(brut) {
+  /* `importe` : une sauvegarde CHOISIE. A id egal, la version d'ici reste — la
+     regle ecrite plus haut, que « la plus fournie gagne » defaisait : une vieille
+     sauvegarde remettait un programme de six semaines en arriere. Sauf si celle
+     d'ici est a moitie vide a cote : c'est alors elle qui a perdu quelque chose. */
+  function fusionnerDans(brut, importe) {
     var entrant = normaliser(brut);
     var bilan = { seancesAjoutees: 0, seancesGardees: 0, relevesAjoutes: 0,
                   programmesAjoutes: 0, programmesGardes: 0,
                   exercicesAjoutes: 0, outilsAjoutes: 0,
                   fichesAjoutees: 0, fichesGardees: 0,
                   peseesAjoutees: 0, peseesGardees: 0, adversairesAjoutes: 0,
-                  suivisAjoutes: 0, suivisGardes: 0 };
+                  suivisAjoutes: 0, suivisGardes: 0, reprises: 0, completes: 0 };
 
     function parId(liste) {
       var m = {};
@@ -1053,8 +1231,9 @@
           bilan[bilanAjout] += 1;
           return;
         }
-        if (grains(x) > grains(liste[i])) liste[i] = x;
-        bilan[bilanGarde] += 1;
+        var g = grains(x), gIci = grains(liste[i]);
+        if (importe === true ? g > 2 * gIci : g > gIci) { liste[i] = x; bilan.reprises += 1; }
+        else bilan[bilanGarde] += 1;
       });
     }
 
@@ -1082,20 +1261,42 @@
     /* Les catalogues se fusionnent par slug : ce sont des aides a la saisie,
        pas des donnees. Un doublon n'y serait que du bruit. */
     var vusExos = {};
-    etat.exercices.forEach(function (x) { vusExos[x.slug] = true; });
+    etat.exercices.forEach(function (x) { vusExos[x.slug] = x; });
     entrant.exercices.forEach(function (x) {
-      if (!x || !x.slug || vusExos[x.slug]) return;
+      if (!x || !x.slug) return;
+      if (vusExos[x.slug]) {
+        /* LE POIDS DE LA BARRE ne vit que la : ce qui manque ici se prend. */
+        var ex = vusExos[x.slug];
+        if (x.montage) {
+          var m = ex.montage || {}, avant = JSON.stringify(m);
+          Object.keys(x.montage).forEach(function (k) { if (m[k] == null || m[k] === '') m[k] = x.montage[k]; });
+          if (JSON.stringify(m) !== avant) { ex.montage = m; bilan.completes += 1; }
+        }
+        return;
+      }
       etat.exercices.push(x);
-      vusExos[x.slug] = true;
+      vusExos[x.slug] = x;
       bilan.exercicesAjoutes += 1;
     });
 
     var vusOutils = {};
-    etat.outils.forEach(function (o) { vusOutils[o.slug] = true; });
+    etat.outils.forEach(function (o) { vusOutils[o.slug] = o; });
     entrant.outils.forEach(function (o) {
-      if (!o || !o.slug || vusOutils[o.slug]) return;
+      if (!o || !o.slug) return;
+      if (vusOutils[o.slug]) {
+        /* SES REGLAGES AUSSI, avec leurs muscles : ceux qui manquent, par nom. */
+        var la = vusOutils[o.slug], noms = {}, neufs = 0;
+        (la.reglages || []).forEach(function (r) { if (r && A.m) noms[A.m.slug(r.nom)] = true; });
+        (o.reglages || []).forEach(function (r) {
+          if (!r || !A.m || noms[A.m.slug(r.nom)]) return;
+          la.reglages = (la.reglages || []).concat([r]); noms[A.m.slug(r.nom)] = true; neufs += 1;
+        });
+        if (!la.categorie && o.categorie) la.categorie = o.categorie;
+        if (neufs) bilan.completes += 1;
+        return;
+      }
       etat.outils.push(o);
-      vusOutils[o.slug] = true;
+      vusOutils[o.slug] = o;
       bilan.outilsAjoutes += 1;
     });
 
@@ -1109,6 +1310,18 @@
     mesFiches.forEach(function (f) { if (f && f.nom && A.m) nomsVus[A.m.slug(f.nom)] = true; });
     (entrant.dictionnairePerso || []).forEach(function (f) {
       if (!f || !f.id) return;
+      if (f.complete) {
+        /* UN COMPLEMENT N'A PAS DE NOM A LUI — les « façons de l'écrire » ajoutees
+           a une fiche livree. Tous portaient donc la meme cle vide : le premier
+           passait, les autres etaient « gardes », c'est-a-dire perdus. */
+        var sien = mesFiches.filter(function (y) { return y && y.complete && A.m && A.m.slug(y.complete) === A.m.slug(f.complete); })[0];
+        if (!sien) { mesFiches.push(f); bilan.fichesAjoutees += 1; return; }
+        var ecrits = {}, plus = 0;
+        (sien.aussi || []).forEach(function (n) { ecrits[A.m.slug(n)] = true; });
+        (f.aussi || []).forEach(function (n) { if (!ecrits[A.m.slug(n)]) { sien.aussi = (sien.aussi || []).concat([n]); ecrits[A.m.slug(n)] = true; plus += 1; } });
+        bilan[plus ? 'fichesAjoutees' : 'fichesGardees'] += 1;
+        return;
+      }
       if (vuesFiches[f.id]) { bilan.fichesGardees += 1; return; }
       /* DEUX FICHES DU MEME NOM NE PEUVENT PAS COEXISTER : la recherche n'en
          montrerait qu'une, au hasard de l'ordre. Celle d'ici gagne, comme
@@ -1188,7 +1401,9 @@
 
     if (!Array.isArray(etat.routinesRecup)) etat.routinesRecup = [];
     var vuesRoutines = parId(etat.routinesRecup);
-    (entrant.routinesRecup || []).forEach(function (r) {
+    /* L'UNIQUE D'AVANT COMPTE AUSSI : une sauvegarde d'avant les seances de recup
+       multiples ne la porte que sous l'ancienne cle. */
+    (A.m && A.m.routinesRecup ? A.m.routinesRecup(entrant) : entrant.routinesRecup || []).forEach(function (r) {
       if (!r || !r.id || vuesRoutines[r.id]) return;
       etat.routinesRecup.push(r);
       bilan.routinesAjoutees = (bilan.routinesAjoutees || 0) + 1;
@@ -1298,6 +1513,11 @@
   window.addEventListener('pagehide', function () { sauver(true); });
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden') sauver(true);
+    else if (rattraper() && texteConnu !== null) sauver();
+  });
+  /* L'autre fenetre vient d'ecrire : on suit tout de suite. */
+  window.addEventListener('storage', function (e) {
+    if (e.key === CLE && texteConnu !== null && rattraper()) sauver();
   });
 
   A.store = {
@@ -1305,7 +1525,9 @@
     CLE_FILET: CLE_FILET,
     substance: substance,
     grains: grains,
-    fichierPeutRecevoir: fichierPeutRecevoir,
+    fichierPeutRecevoir: fichierPeutRecevoir, fichierPlusComplet: fichierPlusComplet, ecraserFichier: ecraserFichier,
+    filetPlein: function () { return filetPlein; },
+    surFusion: function (f) { auditeurFusion = f; }, rattraper: rattraper,
     filet: filet,
     restaurerFilet: restaurerFilet,
     effacerFilet: effacerFilet,

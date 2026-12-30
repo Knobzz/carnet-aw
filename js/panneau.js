@@ -300,7 +300,9 @@
     /* Choisir un trou RENOMME le reglage dans l'equipement, tout de suite :
        annuler l'exercice seul le laisserait pointer un nom disparu. */
     var renommages = [];
+    var champsMulti = null;
     function sortir() {
+      if (champsMulti) champsMulti(true);
       if (enregistre) return;
       var change = photo() !== ouverte;
       var p = JSON.parse(avant);
@@ -692,7 +694,7 @@
               'aria-pressed': 'true', text: x });
             b.addEventListener('click', function () {
               exo.outils = (exo.outils || []).filter(function (o) { return o !== x; });
-              rendreVariantes();
+              materielChange();
             });
             pm.appendChild(b);
           });
@@ -725,7 +727,7 @@
               h('span', { class: 'puce-compte', text: ' ' + x.fois }));
             b.addEventListener('click', function () {
               exo.outils = (exo.outils || []).concat([x.nom]);
-              rendreVariantes();
+              materielChange();
             });
             pf.appendChild(b);
           });
@@ -754,7 +756,7 @@
               var b = h('button', { type: 'button', class: 'puce', text: it.nom });
               b.addEventListener('click', function () {
                 exo.outils = (exo.outils || []).concat([it.nom]);
-                rendreVariantes();
+                materielChange();
               });
               pc.appendChild(b);
             });
@@ -789,7 +791,7 @@
               var neuf = (courant === v) ? base : (base + ' · ' + v);
               exo.outils = (exo.outils || []).map(function (o) {
                 return o === x ? neuf : o; });
-              rendreVariantes();
+              materielChange();
             });
             pr.appendChild(b);
           });
@@ -804,6 +806,14 @@
         }
       }
 
+      /* LES DEUX ENDROITS DISENT LA MEME CHOSE : « Équipements » gardait sa propre
+         liste, et taper « Fat Gripz » faisait disparaitre la poulie choisie ici. */
+      function materielChange() {
+        rafraichirOutils();
+        rafraichirReglages();
+        rendreVariantes();
+      }
+
       /* Le chemin commun : écrire un nom dans le champ et remplir avec lui.
          `choisirFiche` l'appelle depuis le dictionnaire, les puces de
          variantes aussi — ce qui garantit qu'ils remplissent pareil. */
@@ -815,7 +825,11 @@
            qu'on venait de choisir. Ce qui doit rester commun aux deux
            chemins, c'est `prendre(it)` — le remplissage — et il l'est. */
         if (surChangementForces) surChangementForces();
-        if (f) prendre(f);
+        /* PAR LA MEME FORME QUE LA LISTE. La fiche brute passait pour un exercice
+           connu : equipement, type de charge, mouvements, structures et marque bras
+           de fer etaient vides en silence, alors que l'ecran promet « ne remplit que
+           les muscles ». */
+        if (f) prendre(A.m.entreeDictionnaire(f, nom));
         /* `f.nom`, PAS `f.entree`. Mesure du 30/10 : `ficheDictionnaire`
            rend la fiche BRUTE du dictionnaire — elle porte `nom`, `groupe`,
            `aussi`, `muscles`, et AUCUN champ `entree`. J'avais pris le nom
@@ -1162,6 +1176,8 @@
 
       var boiteOutils = h('div');
       function rafraichirOutils() {
+        /* CE QU'ON ETAIT EN TRAIN DE TAPER survit au redessin. */
+        var enCours = boiteOutils.querySelector('.multi > .auto input, .multi > input'), reste = enCours ? enCours.value : '';
         A.ui.vider(boiteOutils);
         boiteOutils.appendChild(A.ui.champMulti(exo.outils || [], function (q, deja) {
           /* Zéro = TOUT. L'équipement est un inventaire borné, et une coupe
@@ -1185,6 +1201,7 @@
              banc, pas a l'oeil. */
           majEquip();
           rafraichirReglages();
+          rendreVariantes();
           /* L'outil est la CINQUIEME source de proposition depuis le
              26/10 : sans ce rafraichissement, on tapait « Fat Gripz »
              et le bouton restait a « d'apres le nom (7) » jusqu'a ce
@@ -1199,6 +1216,7 @@
              un exemple qui ne marche pas apprend le contraire de ce qu'il
              montre. */
           'Fat Gripz, Wrist Wrench, Titan Grip Iron Wrist…'));
+        if (reste) boiteOutils.querySelector('.multi input').value = reste;
       }
 
       /* ---- les réglages de chaque outil ----
@@ -2120,7 +2138,14 @@
         'Ce qui encaisse, pas ce qui travaille. Sert à relier une douleur aux '
       + 'séances qui l’ont chargée.'));
 
+      champsMulti = function (clore) {
+        Array.prototype.forEach.call(c.querySelectorAll('.multi'), function (m) {
+          if (!clore && m._valider) m._valider();
+          m._clos = !!clore;
+        });
+      };
       valider = function () {
+        champsMulti(false);
         var nom = champNom.value.trim();
         if (!nom) { A.ui.toast('Donne un nom à l’exercice.'); champNom.focus(); return false; }
         exo.nom = nom;

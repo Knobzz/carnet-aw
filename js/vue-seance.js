@@ -100,6 +100,7 @@
       var ouvert = false;
       b.exos.forEach(function (x, a) {
         var la = !!ici && x.id === ici.exo;
+        if (la) x.series.forEach(function (s) { if (s.id === ici.serie) ici.faite = !!s.faite; });
         ouvert = ouvert || la;
         Array.prototype.forEach.call(b.listes[a].children, function (l, i) {
           l.classList.toggle('active', la && x.series[i] && x.series[i].id === ici.serie);
@@ -122,7 +123,11 @@
   function revoir(defiler) {
     var b = ici && blocDe(ici.exo);
     var la = b && b.exos.some(function (x) {
-      return x.id === ici.exo && x.series.some(function (s) { return s.id === ici.serie; });
+      return x.id === ici.exo && x.series.some(function (s) {
+        /* Validee DANS UNE AUTRE FENETRE depuis qu'on l'a ouverte : rester dessus,
+           c'est l'annuler au prochain appui. */
+        return s.id === ici.serie && !(s.faite && ici.faite === false);
+      });
     });
     activer(la ? ici : prochaine(), defiler);
   }

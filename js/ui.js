@@ -1016,7 +1016,12 @@
     });
     /* Quitter le champ avec du texte en cours le valide : sinon la saisie
        se perd silencieusement au moment d'appuyer sur Enregistrer. */
-    saisie.addEventListener('blur', function () { setTimeout(function () { ajouter(saisie.value); }, 180); });
+    saisie.addEventListener('blur', function () {
+      setTimeout(function () { if (!boite._clos && boite.isConnected) ajouter(saisie.value); }, 180);
+    });
+    /* « ENREGISTRER » N'ATTEND PAS CES 180 ms : la fiche partait sans l'equipement
+       tape juste avant, et « Annuler » l'ajoutait apres coup. */
+    boite._valider = function () { ajouter(saisie.value); };
 
     return boite;
   }

@@ -3094,7 +3094,15 @@
     var s = slug(nom);
     if (!s) return null;
     var part = colonnesSiParticulieres(cols);
-    var deja = chercherFiche(l, s);
+    /* SA FICHE A LUI, et par son nom PRINCIPAL. Une ecriture ajoutee a une fiche
+       repondait ici : on renommait la fiche entiere, ou on ecrivait des muscles
+       dans un complement que personne ne lit. */
+    var deja = l.filter(function (f) { return f && !f.complete && slug(f.nom) === s; })[0];
+    if (!deja) l.forEach(function (f) {
+      if (f && Array.isArray(f.aussi)) f.aussi = f.aussi.filter(function (n) { return slug(n) !== s; });
+    });
+    /* Un complement qui n'ajoute plus rien ne sert a rien. */
+    if (!deja) for (var k = l.length - 1; k >= 0; k--) if (l[k] && l[k].complete && !(l[k].aussi || []).length) l.splice(k, 1);
     if (deja) {
       deja.nom = nom;
       deja.muscles = muscles({ muscles: lesMuscles });

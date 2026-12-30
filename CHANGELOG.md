@@ -15,6 +15,23 @@ qui disparaît, pas la donnée.
 
 ---
 
+## 2.1.3
+
+Une relecture complète de l'application. Premier lot : **tout ce qui pouvait perdre des
+données.**
+
+- **Le carnet ouvert à deux endroits** (l'app et un onglet) : ce que tu notes des deux
+  côtés est gardé, et une fenêtre oubliée n'annule plus tes corrections.
+  Après cette mise à jour, ferme les anciens onglets du carnet.
+- **Le fichier de sauvegarde automatique** n'est plus écrasé par un carnet presque vide.
+- **Fusionner une sauvegarde** ne fait plus reculer tes programmes, et ramène tout : façons
+  d'écrire, réglages d'outils, poids des barres, ancienne routine de récup.
+- **La fiche d'un exercice** : choisir une façon de l'exécuter ne vide plus le reste, le
+  matériel choisi ne disparaît plus, un équipement tapé sans Entrée est gardé.
+- **Stockage plein** : supprimer une séance libère vraiment la place.
+
+---
+
 ## 2.1.2
 
 - **Les disques ne s'affichent plus que pour une barre** : Barre, Barre EZ, Barre guidée
