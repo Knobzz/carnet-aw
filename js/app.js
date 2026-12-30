@@ -3,7 +3,7 @@
   'use strict';
   var h = A.ui.h;
 
-  window.APP_VERSION = '2.1.5';
+  window.APP_VERSION = '2.2.0';
 
   var ONGLETS = [
     { id: 'seance',     nom: 'Séance',    icone: 'M7 7v10M17 7v10M7 12h10M3 9.5v5M21 9.5v5' },
@@ -59,7 +59,24 @@
       alerteN = h('div', { class: 'alerte bandeau-panne', role: 'alert' }, h('strong', { text: 'Ton carnet' }), h('span'));
       hote.parentNode.insertBefore(alerteN, hote);
     }
-    alerteN.lastChild.textContent = msg;
+    alerteN.querySelector('span').textContent = msg;
+    /* LE REMEDE EST DANS LE BANDEAU : il revenait a chaque ouverture, et envoyait dans
+       Reglages redonner un acces que Chrome oublierait encore. */
+    var bt = alerteN.querySelector('button');
+    var remplacable = msg === A.store.panne() && !A.store.panneCarnet() && A.store.fichierEphemere() && A.store.fichierARedonner() && !!A.vues.reglages;
+    if (bt && !remplacable) bt.remove();
+    if (!bt && remplacable) {
+      bt = h('button', { type: 'button', class: 'bt bt-large', text: 'Une copie à chaque séance' });
+      bt.addEventListener('click', function () {
+        bt.disabled = true;   // un double appui telechargeait deux fois
+        var parti = A.vues.reglages.copier();   // DANS le geste, avant toute attente
+        A.vues.reglages.passerAuxCopies().then(function () {
+          A.ui.toast(parti ? 'C’est réglé. Une première copie part dans Téléchargements.' : 'C’est réglé pour les prochaines séances.');
+          rafraichir();
+        });
+      });
+      alerteN.appendChild(bt);
+    }
     placeAlerte();
   }
 

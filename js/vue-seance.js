@@ -1272,6 +1272,10 @@
       dit += ' Pas retrouvé(s) dans la séance : ' + report.ignores.join(', ')
            + ' — ces cibles n’ont pas bougé.';
     }
+    /* LA COPIE, si elle est demandee : on est encore dans l'appui sur « Terminer ». */
+    if (etat().reglages.copieSeance && A.vues.reglages && A.vues.reglages.copier) {
+      dit += A.vues.reglages.copier() ? ' Copie dans Téléchargements.' : ' La copie n’a pas pu se faire : exporte depuis Réglages.';
+    }
     A.ui.toast(dit);
     A.app.aller('journal');
   }

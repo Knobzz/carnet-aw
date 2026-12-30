@@ -87,6 +87,25 @@
     }
   }
 
+  /* LA COPIE DE FIN DE SEANCE (2.2.0). Un telechargement ne demande aucun acces : c'est
+     la seule sauvegarde qui parte toute seule sur Android. Toujours DEPUIS UN GESTE,
+     sinon Chrome demande la permission des telechargements multiples. */
+  function copier() {
+    /* CARNET ABIME : ce qui est sous les doigts est vide, et une copie vide ne sauve rien. */
+    var q = A.store.carnetAbime();
+    if (q && q.attend && !A.store.substance(etat())) return false;
+    try {
+      telecharger(JSON.stringify(etat()), nomFichier());
+      if (A.store.noterExport) A.store.noterExport();
+      return true;
+    } catch (err) { return false; }
+  }
+  /* A la place du fichier qui redemande : un appui, et une premiere copie tout de suite. */
+  function passerAuxCopies() {
+    etat().reglages.copieSeance = true;
+    return Promise.resolve(A.store.oublierFichier ? A.store.oublierFichier() : null).then(function () { A.store.sauver(true); });
+  }
+
   /* Import réel : on lit, on valide la forme, on montre ce qu'il y a dedans,
      et on ne remplace qu'après une confirmation qui dit ce qui sera écrasé. */
   function importer(fichier, apres) {
@@ -858,8 +877,25 @@
        RIEN N'EST PROPOSE SI LE NAVIGATEUR NE SAIT PAS LE FAIRE. Un reglage
        qui ne peut pas marcher est pire que pas de reglage : on le cherche,
        on l'essaie, et on croit que c'est soi. */
-    if (A.store.fichierPossible && A.store.fichierPossible()) {
-      hote.appendChild(h('div', { class: 'sous-titre', text: 'Sauvegarde automatique' }));
+    hote.appendChild(h('div', { class: 'sous-titre', text: 'Sauvegarde automatique' }));
+    var btCopie = h('button', { type: 'button', class: 'puce', text: 'Une copie à chaque séance',
+                                'aria-pressed': etat().reglages.copieSeance ? 'true' : 'false' });
+    btCopie.addEventListener('click', function () {
+      if (etat().reglages.copieSeance) { delete etat().reglages.copieSeance; A.store.sauver(true); rendre(hote); return; }
+      etat().reglages.copieSeance = true;
+      A.store.sauver(true);
+      A.ui.toast(copier() ? 'C’est réglé. Une première copie part dans Téléchargements.' : 'Le navigateur a refusé le téléchargement.');
+      rendre(hote);
+    });
+    hote.appendChild(btCopie);
+    hote.appendChild(h('div', { class: 'item-resume', style: 'margin:8px 2px 12px',
+      text: 'Quand tu termines une séance, tout le carnet est copié dans Téléchargements. '
+          + 'Rien à autoriser. Tu peux effacer les anciennes copies.' }));
+
+    /* SUR ANDROID, le fichier tenu a jour ne se propose plus : il redemande l'acces a
+       chaque ouverture. Celui qui est deja choisi reste, avec ses boutons. */
+    var ephemere = A.store.fichierEphemere && A.store.fichierEphemere();
+    if (A.store.fichierPossible && A.store.fichierPossible() && (!ephemere || A.store.infoFichier().actif)) {
       var inf = A.store.infoFichier();
 
       if (!inf.actif) {
@@ -911,7 +947,8 @@
         } else if (inf.panne) {
           hote.appendChild(h('div', { class: 'item-resume',
             style: 'margin:0 2px 9px;color:var(--tendon)',
-            text: 'Le fichier n\u2019est plus tenu \u00e0 jour : ' + (inf.panne === 'permission à redonner' ? 'le navigateur redemande l’accès' : inf.panne) + '.' }));
+            text: 'Le fichier n\u2019est plus tenu \u00e0 jour : ' + (inf.panne === 'permission à redonner'
+              ? ephemere ? 'sur Android, Chrome redemande l’accès à chaque ouverture' : 'le navigateur redemande l’accès' : inf.panne) + '.' }));
           var btPerm = h('button', { class: 'bt bt-large', style: 'margin-bottom:8px',
                                      text: 'Redonner l\u2019acc\u00e8s au fichier' });
           btPerm.addEventListener('click', function () {
@@ -1861,6 +1898,6 @@
      besoin pour l'affichage C, ou un appui sur une reference de marque
      ouvre la fiche de l'outil avec le nom deja ecrit. Elle reste DEFINIE
      ici, aupres de l'ecran qui la possede. */
-  A.vues.reglages = { rendre: rendre, editerOutil: editerOutil,
+  A.vues.reglages = { rendre: rendre, editerOutil: editerOutil, copier: copier, passerAuxCopies: passerAuxCopies,
                       titre: function () { return 'Réglages'; } };
 })(window.App || (window.App = {}));

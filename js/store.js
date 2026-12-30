@@ -144,6 +144,9 @@
   /* LE FICHIER PEUT TOMBER SEUL : le carnet, lui, s'ecrit toujours. */
   var panneDuFichier = false;
   function signaler(msg, duFichier) {
+    /* LA PANNE DU CARNET PASSE AVANT : trois secondes apres « stockage plein », le
+       fichier effacait le bandeau. Seule une ecriture reussie du carnet la leve. */
+    if (duFichier && panne && !panneDuFichier) return;
     panneDuFichier = !!(msg && duFichier);
     if (panne === msg) return;
     panne = msg;
@@ -189,6 +192,7 @@
         ? brut.reglages.theme : 'auto';
       d.reglages.ecranAllume = brut.reglages.ecranAllume !== false;
       d.reglages.notifierRepos = brut.reglages.notifierRepos === true;
+      if (brut.reglages.copieSeance === true) d.reglages.copieSeance = true;
       if (typeof brut.reglages.periodeSuivi === 'string') {
         d.reglages.periodeSuivi = brut.reglages.periodeSuivi;
       }
@@ -777,6 +781,12 @@
   function messageFichier() {
     if (!etatFichier.actif || !etatFichier.panne) return null;
     if (etatFichier.panne === 'permission à redonner') {
+      if (fichierEphemere()) {
+        /* UNE COPIE PART A CHAQUE SEANCE : il n'y a plus rien a reclamer. */
+        if (etat.reglages && etat.reglages.copieSeance) return null;
+        return "Sur Android, Chrome referme l’accès à ton fichier de sauvegarde à chaque "
+             + "ouverture. Le carnet peut déposer une copie à chaque séance à la place.";
+      }
       return "La sauvegarde automatique a décroché : le navigateur redemande "
            + "l’accès au fichier. Réglages, Sauvegarde automatique, "
            + "« Redonner l’accès » — sinon le fichier n’est plus tenu à jour.";
@@ -789,6 +799,12 @@
          + "). Ton carnet est enregistré normalement, mais le fichier ne suit "
          + "plus : va voir dans Réglages.";
   }
+
+  /* SUR ANDROID, CHROME NE RETIENT PAS CET ACCES, meme pour une app installee : la
+     fonction y est coupee (kFileSystemAccessPersistentPermissions, lu dans le code de
+     Chromium le 2026-12-30, et vecu par MB). Aucun code d'ici n'y peut rien. */
+  function fichierEphemere() { return /Android/i.test(navigator.userAgent); }
+  function fichierARedonner() { return !!etatFichier.actif && etatFichier.panne === 'permission à redonner'; }
 
   function infoFichier() {
     return { possible: fichierPossible(), actif: etatFichier.actif,
@@ -946,6 +962,7 @@
       /* `signaler(null)` EFFACAIT LE BANDEAU A CHAQUE SAUVEGARDE, donc un
          message pose par le fichier aurait vecu 400 ms. Le bandeau reflete
          maintenant l'etat REEL : rien a dire, ou la panne du fichier. */
+      panneDuFichier = true;   // le carnet vient de s'ecrire : sa panne est levee
       signaler(messageFichier(), true);
       poserFilet();
       /* LE FICHIER VIENT EN DERNIER, et son echec est avale : une serie
@@ -1152,6 +1169,10 @@
   function remplacer(nouvelEtat) {
     var avant = etat, avantRev = revConnue, avantTexte = texteConnu;
     etat = normaliser(nouvelEtat);
+    /* LES COPIES SONT UN REGLAGE DE L'APPAREIL, pas du carnet : une vieille sauvegarde
+       les eteignait sur le telephone, et celle du telephone les allumait ailleurs. */
+    if (avant && avant.reglages && avant.reglages.copieSeance) etat.reglages.copieSeance = true;
+    else if (!fichierEphemere()) delete etat.reglages.copieSeance;
     fichierVerifie = false;
     /* REMPLACER N'EST PAS FUSIONNER : ce que l'autre fenetre a pu ecrire est
        remplace aussi, sans comparer deux carnets qui n'ont rien en commun. */
@@ -1544,6 +1565,8 @@
     reprendreFichier: reprendreFichier,
     redonnerPermissionFichier: redonnerPermissionFichier,
     infoFichier: infoFichier,
+    fichierEphemere: fichierEphemere,
+    fichierARedonner: fichierARedonner,
     revConnue: function () { return revConnue; },
     revDuDisque: revDuDisque,
     VERSION_DONNEES: VERSION_DONNEES,

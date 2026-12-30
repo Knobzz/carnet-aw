@@ -1058,6 +1058,7 @@ body.chrono-ouvert .app { padding-bottom: calc(var(--barre) + 104px + env(safe-a
   margin-bottom: 10px;
 }
 .alerte strong { display: block; }
+.alerte .bt { margin-top: 8px; }
 
 /* LE BANDEAU DE PANNE, ET LUI SEUL, EST ARRACHE AU FLUX.
 

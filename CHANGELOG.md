@@ -15,6 +15,17 @@ qui disparaît, pas la donnée.
 
 ---
 
+## 2.2.0
+
+- **Une copie à chaque séance** : quand tu appuies sur « Terminer la séance », tout le
+  carnet est copié dans Téléchargements, sans rien autoriser. À activer dans Réglages,
+  Sauvegarde automatique, ou depuis le bandeau rouge.
+- **Le bandeau « la sauvegarde automatique a décroché »** ne revient plus à chaque ouverture
+  une fois ces copies activées. Sur Android, Chrome ne retient pas l'accès à un fichier.
+  Sur ordinateur, le fichier tenu à jour continue comme avant.
+
+---
+
 ## 2.1.5
 
 - **Suivi, Régions** : le vrai nombre de séries. Une série qui fait travailler quatre muscles
