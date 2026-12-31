@@ -18,7 +18,7 @@ Etat
   routineRecup   : Programme | null    // la routine quotidienne, voir plus bas
   releves        : [ Releve ]          // la règle des 24 h, voir plus bas
   seances        : [ Seance | SeanceSparring | SeanceRecup ]
-  reglages       : { theme, ecranAllume, notifierRepos, copieSeance }   // copieSeance absent si éteint (2.2.0)
+  reglages       : { theme, ecranAllume, notifierRepos }
   seanceEnCoursId: string | null
   seanceRetourId : string              // absent hors correction : la séance laissée pour en corriger une autre (2.1.4)
   chrono         : { finA, duree, libelle } | null   // le repos survit à la fermeture

@@ -15,6 +15,17 @@ qui disparaît, pas la donnée.
 
 ---
 
+## 2.2.1
+
+- **Le bandeau rouge rouvre l'accès au fichier directement** : un appui sur « Redonner
+  l'accès », la question de Chrome, et c'est tout. Plus besoin de passer par Réglages.
+- **Les copies à chaque séance sont retirées.** Le fichier tenu à jour reste la sauvegarde
+  automatique, sur téléphone comme sur ordinateur. Si tu avais accepté les copies, choisis
+  de nouveau ton fichier dans Réglages, Sauvegarde automatique.
+- Ce bandeau n'empêche plus l'application de se mettre à jour toute seule.
+
+---
+
 ## 2.2.0
 
 - **Une copie à chaque séance** : quand tu appuies sur « Terminer la séance », tout le

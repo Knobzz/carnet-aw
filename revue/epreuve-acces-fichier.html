@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Épreuve — l’accès au fichier</title>
+<!-- 2.2.1, 2026-12-31. Bac à sable seulement (clé carnet-aw-bac).
+     Chute : ?racine=../_avant_221/ (la 2.2.0) : git archive dec5311 | tar -x -C _avant_221 -->
+<style>
+ body{font:14px/1.5 system-ui,sans-serif;margin:0;padding:14px;background:#111;color:#eee}
+ h1{font-size:17px;margin:0} h2{font-size:14px;margin:14px 0 4px}
+ .l{font:12.5px ui-monospace,monospace;white-space:pre-wrap}.ok{color:#7ee08a}.ko{color:#ff8d8d}
+ iframe{position:fixed;left:0;top:0;width:390px;height:844px;border:0;opacity:0;pointer-events:none}
+</style></head><body>
+<h1>L’accès au fichier</h1><p id="score">en cours…</p><div id="s"></div>
+<script>
+(async function () {
+  'use strict';
+  var S = document.getElementById('s'), bons = 0, total = 0;
+  var q = /[?&]racine=([^&]+)/.exec(location.search), R = '../';
+  if (q && /^\.\.\/[A-Za-z0-9_\-]+\/$/.test(decodeURIComponent(q[1]))) R = decodeURIComponent(q[1]);
+  function ligne(c, t) { var d = document.createElement('div'); d.className = 'l ' + c; d.textContent = t; S.appendChild(d); }
+  function egal(o, a, t) { total++; var ok = String(o) === String(a); if (ok) bons++;
+    ligne(ok ? 'ok' : 'ko', (ok ? '✓ ' : '✗ ') + t + (ok ? '' : '\n    attendu ' + a + ' · obtenu ' + o)); }
+  function vrai(o, t) { egal(!!o, true, t); }
+  function pause(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function vider() { ['', '-filet', '-illisible'].forEach(function (x) { localStorage.removeItem('carnet-aw-bac' + x); }); }
+  async function monter(racine, l, h2) {
+    var r = await fetch(racine + 'index.html?t=' + Date.now()); if (!r.ok) return null;
+    var h = (await r.text()).replace(/\?v=[^"'&]*/g, '?v=' + Date.now() + Math.random())
+      .replace(/<head([^>]*)>/i, '<head$1><style>html{scrollbar-width:none}</style><base href="' + racine + '"><scr' + 'ipt>window.__BAC_A_SABLE=1;</scr' + 'ipt>');
+    var f = document.createElement('iframe'); f.style.width = (l || 390) + 'px'; f.style.height = (h2 || 844) + 'px'; document.body.appendChild(f);
+    await new Promise(function (r) { f.onload = r; f.srcdoc = h; }); await pause(250); f.onload = null; return f;
+  }
+  async function cas(titre, corps, l, h2) {
+    var h = document.createElement('h2'); h.textContent = titre; S.appendChild(h); vider();
+    var f = await monter(R, l, h2);
+    try { await corps(f.contentWindow, f.contentWindow.App, f.contentWindow.App.m); }
+    catch (e) { total++; ligne('ko', '✗ CE CAS A PLANTÉ : ' + e.message); }
+    f.remove(); await pause(350);
+  }
+  function ex(m, nom, series, x) { return m.exerciceProgramme(Object.assign({ nom: nom, aw: true, reposSecondes: 90, series: series }, x || {})); }
+  function lancer(A, exos) { var m = A.m, e = A.store.vide(), p = m.programme('Essai'); p.exercices = m.renumeroter(exos); e.programmes = [p];
+    A.store.remplacer(e); A.vues.seance.lancer(A.store.etat().programmes[0]); return A.store.etat().seances[0]; }
+  function bt(w, t) { return [].filter.call(w.document.querySelectorAll('button'), function (b) { var x = b.textContent.trim(); return x.indexOf(t) === 0 || (b.closest('.popo') && [1, 2].indexOf(x.indexOf(t)) >= 0); }).pop(); }
+  /* Depuis la 2.0.0 la série en cours s'ouvre DANS la liste, plus en bas : ce
+     qui se mesurait sur le pavé se mesure sur elle. */
+  function pave(w) { return w.document.querySelector('.serie.active'); }
+  function ouvert(w) { var o = w.document.querySelector('.exo.ouvert'); return o ? o.textContent : ''; }
+  /* `_valider` : le geste sans la garde du double appui, que le cas 10 mesure. */
+  function valider(w) { var p = pave(w); if (p._valider) p._valider(); else p.querySelector('.serie-ok').click(); }
+  function champs(w) { return [].map.call(pave(w).querySelectorAll('.serie-saisie'), function (c) { return c.value || c.placeholder; }).join(' × '); }
+  function s3(c, r) { return [{ chargeCible: c, repsCible: r }, { chargeCible: c, repsCible: r }, { chargeCible: c, repsCible: r }]; }
+
+  /* `permis` : ce que Chrome repond sans rien demander ; `reponse` : a la question. */
+  function poignee(permis, reponse) { var o = { ecrits: [], questions: 0, permis: permis, reponse: reponse, kind: 'file', name: 'carnet-aw.json', contenu: '', queryPermission: function () { return Promise.resolve(o.permis); }, requestPermission: function () { o.questions++; o.permis = o.reponse; return Promise.resolve(o.reponse); }, getFile: function () { return Promise.resolve({ text: function () { return Promise.resolve(o.contenu); } }); }, createWritable: function () { return Promise.resolve({ write: function (t) { o.ecrits.push(t); return Promise.resolve(); }, close: function () { return Promise.resolve(); } }); } }; return o; }
+  function agent(w, t) { Object.defineProperty(w.navigator, 'userAgent', { configurable: true, value: t }); }
+  function dit(w) { return w.document.body.textContent; }
+  function bandeau(w) { return w.document.querySelector('.bandeau-panne'); }
+  function presser(b) { b.dispatchEvent(new b.ownerDocument.defaultView.MouseEvent('click', { bubbles: true, cancelable: true })); }
+  async function perdu(w, A, m, p) { lancer(A, [ex(m, 'Curl', s3('60', '8'))]); w.showSaveFilePicker = function () { return Promise.resolve(p); }; await A.store.choisirFichier(); A.store.etat().programmes[0].nom = 'n' + Math.random(); A.store.sauver(true); await pause(3400); A.app.aller('programmes'); await pause(80); }
+
+  await cas('1. L’accès se redonne depuis le bandeau', async function (w, A, m) {
+    agent(w, 'Android'); var p = poignee('prompt', 'granted'); await perdu(w, A, m, p); var b = bandeau(w), bt0 = b && b.querySelector('button'); vrai(b, '[temoin] accès perdu : le bandeau est là'); egal(bt0 && bt0.textContent, 'Redonner l’accès', 'avec le bouton qui le redonne'); if (!bt0) return; vrai(bt0.offsetHeight >= 44, 'à la taille du doigt'); egal(p.questions, 0, '[temoin] rien n’est demandé tant qu’on n’appuie pas');
+    var n = p.ecrits.length; presser(bt0); presser(bt0); await pause(250); egal(p.questions, 1, 'un appui, même double : Chrome ne demande qu’une fois'); egal(p.ecrits.length - n, 1, 'et le fichier est réécrit aussitôt'); egal(JSON.parse(p.ecrits.pop() || '{}').seances.length, 1, 'avec tout le carnet'); vrai(!bandeau(w), 'le bandeau s’en va, sans changer d’écran'); vrai(/Programmes/.test(w.document.querySelector('h1').textContent), '[temoin] on est resté sur Programmes');
+    A.store.etat().programmes[0].nom = 'suite'; A.store.sauver(true); await pause(3400); vrai(/suite/.test(p.ecrits.pop() || ''), 'et la suite s’y écrit toute seule'); vrai(!bandeau(w), '[temoin] sans rien redire');
+  });
+
+  await cas('2. Fermer la question, ou dire non', async function (w, A, m) {
+    agent(w, 'Android'); var p = poignee('prompt', 'prompt'); await perdu(w, A, m, p); var b = bandeau(w); if (!b || !b.querySelector('button')) { vrai(false, 'pas de bouton'); return; } presser(b.querySelector('button')); await pause(200); b = bandeau(w); vrai(b && b.querySelector('button') && !b.querySelector('button').disabled, 'question fermée : le bouton reste, prêt à resservir'); vrai(/Accès pas redonné/.test(dit(w)), 'et c’est dit');
+    p.reponse = 'denied'; presser(b.querySelector('button')); await pause(200); b = bandeau(w); vrai(b && b.querySelector('button'), 'refusé : le bouton reste aussi'); p.reponse = 'granted'; if (b) presser(b.querySelector('button')); await pause(250); vrai(!bandeau(w), '[temoin] accepté ensuite : tout rentre dans l’ordre');
+  });
+
+  await cas('3. Une vraie panne passe avant', async function (w, A, m) {
+    agent(w, 'Android'); var p = poignee('prompt', 'granted'); await perdu(w, A, m, p); var vrai0 = w.Storage.prototype.setItem; w.Storage.prototype.setItem = function () { var x = new Error('plein'); x.name = 'QuotaExceededError'; throw x; }; A.store.etat().programmes[0].nom = 'b'; A.store.sauver(true); await pause(3500); A.app.aller('programmes'); await pause(60); vrai(/plein/.test((bandeau(w) || {}).textContent || ''), 'stockage plein : dit, et encore trois secondes après'); vrai(bandeau(w) && !bandeau(w).querySelector('button'), 'sans bouton, il n’y pourrait rien'); w.Storage.prototype.setItem = vrai0;
+  });
+
+  await cas('4. Un fichier plus complet n’est pas écrasé', async function (w, A, m) {
+    agent(w, 'Android'); lancer(A, [ex(m, 'Curl', s3('60', '8'))]); for (var i = 0; i < 9; i++) { var s = m.seanceMuscu(A.store.etat().programmes[0]); s.exercices[0].series.forEach(function (y) { y.faite = true; y.chargeReel = '60'; y.repsReel = '8'; }); A.store.etat().seances.push(s); } var plein = JSON.stringify(A.store.etat()), p = poignee('prompt', 'granted'); p.contenu = plein; await perdu(w, A, m, p); A.store.vider(); A.store.etat().programmes.push(m.programme('neuf')); A.store.sauver(true); await pause(3300); A.app.aller('programmes'); await pause(60); var n = p.ecrits.length, b = bandeau(w); if (!b || !b.querySelector('button')) { vrai(false, 'pas de bouton'); return; } presser(b.querySelector('button')); await pause(250); egal(p.ecrits.length - n, 0, 'redonner l’accès n’efface pas un carnet plus fourni'); vrai(/plus complet/.test((bandeau(w) || {}).textContent || ''), 'et le bandeau dit pourquoi');
+  });
+
+  await cas('5. Plus de copies, et le fichier partout', async function (w, A, m) {
+    agent(w, 'Android'); var l = 0; w.HTMLAnchorElement.prototype.click = function () { if (this.download) l++; }; lancer(A, [ex(m, 'Curl', s3('60', '8'))]); var brut = JSON.parse(JSON.stringify(A.store.etat())); brut.reglages.copieSeance = true; localStorage.setItem('carnet-aw-bac', JSON.stringify(brut)); A.store.charger(); vrai(!A.store.etat().reglages.copieSeance, 'un carnet où les copies étaient allumées les éteint'); egal(A.store.etat().seances.length, 1, '[temoin] et garde tout le reste');
+    A.store.etat().seances[0].exercices[0].series.forEach(function (y) { y.faite = true; y.chargeReel = '60'; y.repsReel = '8'; }); A.app.aller('seance'); await pause(150); [].filter.call(w.document.querySelectorAll('button'), function (b) { return b.textContent === 'Terminer la séance'; })[0].click(); await pause(150); egal(l, 0, 'terminer une séance ne télécharge rien'); A.app.aller('reglages'); await pause(100); vrai(!/Une copie à chaque séance/.test(dit(w)), 'le réglage a disparu'); w.showSaveFilePicker = function () { return Promise.resolve(poignee('granted', 'granted')); }; A.app.aller('reglages'); await pause(80); vrai(/Choisir le fichier/.test(dit(w)), 'et le fichier se choisit de nouveau sur téléphone');
+  });
+
+  await cas('5 bis. Ce que la relecture a trouvé', async function (w, A, m) {
+    agent(w, 'Android'); var p = poignee('prompt', 'granted'); await perdu(w, A, m, p); p.createWritable = function () { var x = new Error('x'); x.name = 'NotFoundError'; return Promise.reject(x); }; var b = bandeau(w) && bandeau(w).querySelector('button'); if (!b) { vrai(false, 'pas de bouton'); return; } presser(b); await pause(250); vrai(/NotFoundError/.test((bandeau(w) || {}).textContent || ''), 'fichier disparu : le bandeau reste, et le dit');
+    p = poignee('prompt', 'granted'); await perdu(w, A, m, p); A.app.aller('reglages'); await pause(100); var c = w.document.querySelector('.champ-retour'); if (c) { c.value = 'mon retour'; c.dispatchEvent(new w.Event('input', { bubbles: true })); } presser(bandeau(w).querySelector('button')); await pause(250); egal((w.document.querySelector('.champ-retour') || {}).value, 'mon retour', 'un retour en cours de frappe n’est pas effacé'); vrai(!bandeau(w), '[temoin] et l’accès est redonné');
+    p = poignee('prompt', 'granted'); await perdu(w, A, m, p); var occ = [], o0 = A.app.occuper; A.app.occuper = function (x) { occ.push(x); o0(x); }; presser(bandeau(w).querySelector('button')); await pause(250); egal(occ.join(), 'true,false', 'pas de mise à jour pendant la question');
+    A.app.occuper = o0; w.Storage.prototype.setItem = function () {}; var brut = JSON.parse(localStorage.getItem('carnet-aw-bac')); brut.reglages.copieSeance = true; localStorage.setItem('carnet-aw-bac', JSON.stringify(brut)); function voir(x) { Object.defineProperty(x.document, 'visibilityState', { configurable: true, value: 'visible' }); x.document.dispatchEvent(new x.Event('visibilitychange')); } var f2 = await monter(R), w2 = f2.contentWindow; voir(w2); for (var i = 0; i < 20 && !/copies à chaque séance sont retirées/.test(dit(w2)); i++) await pause(100); vrai(/copies à chaque séance sont retirées/.test(dit(w2)), 'qui avait pris les copies l’apprend'); f2.remove(); f2 = await monter(R); voir(f2.contentWindow); await pause(300); vrai(!/copies à chaque séance sont retirées/.test(dit(f2.contentWindow)), '[temoin] une seule fois'); f2.remove();
+  });
+
+  await cas('6. Réglages garde le même bouton', async function (w, A, m) {
+    agent(w, 'Windows'); var p = poignee('prompt', 'granted'); await perdu(w, A, m, p); A.app.aller('reglages'); await pause(100); var b = [].filter.call(w.document.querySelectorAll('#vue button'), function (x) { return /^Redonner l.accès au fichier/.test(x.textContent); })[0]; vrai(b, '[temoin] il est toujours dans Réglages'); if (!b) return; presser(b); await pause(250); egal(p.questions + '/' + !!bandeau(w), '1/false', '[temoin] et il marche, sur ordinateur aussi');
+  });
+
+  document.getElementById('score').textContent = bons + ' / ' + total + '  (' + R + ')';
+  document.title = bons + '/' + total + ' — l’accès au fichier';
+})();
+</script></body></html>

@@ -3,7 +3,7 @@
   'use strict';
   var h = A.ui.h;
 
-  window.APP_VERSION = '2.2.0';
+  window.APP_VERSION = '2.2.1';
 
   var ONGLETS = [
     { id: 'seance',     nom: 'Séance',    icone: 'M7 7v10M17 7v10M7 12h10M3 9.5v5M21 9.5v5' },
@@ -60,20 +60,17 @@
       hote.parentNode.insertBefore(alerteN, hote);
     }
     alerteN.querySelector('span').textContent = msg;
-    /* LE REMEDE EST DANS LE BANDEAU : il revenait a chaque ouverture, et envoyait dans
-       Reglages redonner un acces que Chrome oublierait encore. */
+    /* LE REMEDE EST DANS LE BANDEAU, en un appui : il envoyait dans Reglages. */
     var bt = alerteN.querySelector('button');
-    var remplacable = msg === A.store.panne() && !A.store.panneCarnet() && A.store.fichierEphemere() && A.store.fichierARedonner() && !!A.vues.reglages;
-    if (bt && !remplacable) bt.remove();
-    if (!bt && remplacable) {
-      bt = h('button', { type: 'button', class: 'bt bt-large', text: 'Une copie à chaque séance' });
+    var redonnable = msg === A.store.panne() && !A.store.panneCarnet() && A.store.fichierARedonner() && !!A.vues.reglages;
+    if (bt && !redonnable) bt.remove();
+    if (bt && redonnable) bt.disabled = false;
+    if (!bt && redonnable) {
+      bt = h('button', { type: 'button', class: 'bt bt-large', text: 'Redonner l’accès' });
       bt.addEventListener('click', function () {
-        bt.disabled = true;   // un double appui telechargeait deux fois
-        var parti = A.vues.reglages.copier();   // DANS le geste, avant toute attente
-        A.vues.reglages.passerAuxCopies().then(function () {
-          A.ui.toast(parti ? 'C’est réglé. Une première copie part dans Téléchargements.' : 'C’est réglé pour les prochaines séances.');
-          rafraichir();
-        });
+        if (bt.disabled) return;   // un double appui poserait deux fois la question
+        bt.disabled = true;
+        A.vues.reglages.redonnerAcces().then(function () { if (courant === 'reglages' && !texteEnCours()) rafraichir(); else majAlerte(); });
       });
       alerteN.appendChild(bt);
     }
@@ -113,6 +110,10 @@
   }
 
   function demarrer() {
+    /* LES COPIES DE LA 2.2.0 SONT RETIREES : qui les avait acceptees n'a plus de fichier
+       non plus. Ca se dit, une fois. */
+    var copies = false;
+    try { copies = JSON.parse(localStorage.getItem(A.store.CLE)).reglages.copieSeance === true; } catch (e) {}
     A.store.charger();
     A.store.demanderPersistance();
     /* LA POIGNEE DU FICHIER SE REPREND AU DEMARRAGE, sans rien demander.
@@ -146,6 +147,14 @@
     courant = A.store.etat().seanceEnCoursId || A.m.questions24h(A.store.etat()).length ? 'seance'
             : (A.store.etat().programmes.length ? 'programmes' : 'seance');
     rafraichir();
+
+    function direCopies() {
+      if (document.visibilityState === 'hidden') return;
+      document.removeEventListener('visibilitychange', direCopies);
+      A.store.sauver(true);
+      A.ui.toast('Les copies à chaque séance sont retirées. Choisis ton fichier : Réglages, Sauvegarde automatique.');
+    }
+    if (copies) { document.addEventListener('visibilitychange', direCopies); direCopies(); }
 
     /* ---- L'ECRAN SUIT LE CALENDRIER, AU RETOUR AU PREMIER PLAN ----
 
@@ -211,7 +220,7 @@
     return !!(r && r.value.trim()) || !!(a && hote.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
   }
   function rienEnCours() {
-    return !(occupe && Date.now() - occupe < 600000) && !texteEnCours() && !A.store.panne()
+    return !(occupe && Date.now() - occupe < 600000) && !texteEnCours() && !A.store.panneCarnet()
       && !A.store.etat().seanceEnCoursId && !document.querySelector('.panneau, .popo')
       && !(A.ui.chrono.actif && A.ui.chrono.actif());
   }
